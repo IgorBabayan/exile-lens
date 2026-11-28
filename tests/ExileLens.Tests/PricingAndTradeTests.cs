@@ -599,7 +599,7 @@ public sealed class TradeQueryTests
     }
 
     [TestMethod]
-    public void ForbiddenTomeSearchesItsTypeAndAreaLevel()
+    public void ForbiddenTomeSearchesItsTypeAreaLevelAndItemLevel()
     {
         var item = Fixture.Parse("poe1/forbidden-tome.txt", GameId.Poe1);
         Assert.IsTrue(Games.Poe1.SupportedCategories.Contains(item.Category));
@@ -611,16 +611,23 @@ public sealed class TradeQueryTests
         var areaLevel = filters.Single(f => f.Kind == FilterKind.AreaLevel);
         Assert.IsTrue(areaLevel.Enabled);
         Assert.AreEqual(83d, areaLevel.Min);
-        Assert.IsFalse(filters.Any(f => f.Kind is FilterKind.Stat or FilterKind.ItemLevel), "flavour text and item level are not searched");
+        var itemLevel = filters.Single(f => f.Kind == FilterKind.ItemLevel);
+        Assert.IsTrue(itemLevel.Enabled);
+        Assert.AreEqual(84d, itemLevel.Min);
+        Assert.AreEqual("Item level", itemLevel.Label);
+        Assert.IsFalse(filters.Any(f => f.Kind == FilterKind.Stat), "flavour text is not searched");
 
         var query = builder.Build(item, filters, options)["query"]!;
         Assert.AreEqual("Forbidden Tome", query["type"]!.GetValue<string>());
         var misc = query["filters"]!["misc_filters"]!["filters"]!;
         Assert.AreEqual(83d, misc["area_level"]!["min"]!.GetValue<double>());
-        Assert.IsNull(misc["ilvl"]);
+        Assert.AreEqual(84d, misc["ilvl"]!["min"]!.GetValue<double>());
 
         areaLevel.Enabled = false;
-        Assert.IsNull(builder.Build(item, filters, options)["query"]!["filters"]?["misc_filters"]?["filters"]?["area_level"]);
+        itemLevel.Enabled = false;
+        var off = builder.Build(item, filters, options)["query"]!["filters"]?["misc_filters"]?["filters"];
+        Assert.IsNull(off?["area_level"]);
+        Assert.IsNull(off?["ilvl"]);
     }
 
     [TestMethod]
@@ -632,6 +639,7 @@ public sealed class TradeQueryTests
         var filters = new TradeQueryBuilder().CreateDefaultFilters(item, Stats(), options);
 
         Assert.IsFalse(filters.Any(f => f.Kind == FilterKind.AreaLevel));
+        Assert.IsTrue(filters.Any(f => f.Kind == FilterKind.ItemLevel), "item level does not depend on the area level group");
     }
 
     [TestMethod]

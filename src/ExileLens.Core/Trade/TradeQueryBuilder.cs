@@ -198,10 +198,15 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
             // A corpse's item level is its corpse level, which drives its value.
             filters.Add(new SearchFilter { Key = "ilvl", Kind = FilterKind.ItemLevel, Label = "Corpse level", Min = corpseLevel, Enabled = true });
         }
+        else if (item.Category == ItemCategory.SanctumResearch && item.ItemLevel is { } tomeLevel)
+        {
+            // Searched next to the area level: a tome of the same area level and at least this item level.
+            filters.Add(new SearchFilter { Key = "ilvl", Kind = FilterKind.ItemLevel, Label = "Item level", Min = tomeLevel, Enabled = true });
+        }
 
         if (item.Category == ItemCategory.SanctumResearch && item.AreaLevel is { } areaLevel && options.Layout.AreaLevelGroup is not null)
         {
-            // A tome's area level sets the Sanctum's level and rewards, so it drives the price; its item level does not.
+            // A tome's area level sets the Sanctum's level and rewards, so it drives the price.
             filters.Add(new SearchFilter { Key = "area_level", Kind = FilterKind.AreaLevel, Label = "Area level", Min = areaLevel, Enabled = true });
         }
 
