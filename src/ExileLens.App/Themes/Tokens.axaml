@@ -186,4 +186,5 @@
   <StreamGeometry x:Key="IconInfo">M12,3 a9,9 0 1 1 0,18 a9,9 0 1 1 0,-18 z M12,11 V16.5 M12,7.8 V8</StreamGeometry>
   <StreamGeometry x:Key="IconChevron">M9,6 L15,12 L9,18</StreamGeometry>
   <StreamGeometry x:Key="IconExternal">M14,4 H20 V10 M20,4 L11,13 M18,14 V19 H5 V6 H10</StreamGeometry>
+  <StreamGeometry x:Key="IconHideout">M4,11 L12,4 L20,11 M6,9.5 V20 H18 V9.5 M10,20 V14.5 H14 V20</StreamGeometry>
 </ResourceDictionary>

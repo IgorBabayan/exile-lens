@@ -54,6 +54,34 @@ public sealed class OfficialTradeClient(HttpClient http, RateLimiter limiter, IL
         return ParseFetch(doc.RootElement);
     }
 
+    public async Task TravelToHideoutAsync(IGameModule game, string hideoutToken, string sessionId, CancellationToken cancellationToken)
+    {
+        var endpoint = $"{game.TradeApiSegment}:whisper";
+        await limiter.AcquireAsync(endpoint, cancellationToken).ConfigureAwait(false);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/api/{game.TradeApiSegment}/whisper")
+        {
+            Content = new StringContent(WhisperBody(hideoutToken), Encoding.UTF8, "application/json"),
+        };
+        // Per request only: the shared client keeps no cookie jar, so the session never leaks into other calls.
+        request.Headers.TryAddWithoutValidation("Cookie", "POESESSID=" + sessionId);
+        request.Headers.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
+        request.Headers.Referrer = new Uri($"{BaseUrl}/{game.TradeSitePath}");
+        using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        limiter.Observe(endpoint, response.Headers, (int)response.StatusCode);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            throw new MarketUnavailableException(SessionRejectedMessage);
+        }
+
+        await EnsureSuccessAsync(response, endpoint, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal const string SessionRejectedMessage = "The trade site did not accept your POESESSID. Update it in Settings → Trade.";
+
+    /// <summary>Body the trade site sends for "Travel to Hideout".</summary>
+    internal static string WhisperBody(string hideoutToken) =>
+        new JsonObject { ["token"] = hideoutToken, ["continue"] = true }.ToJsonString();
+
     public string BuildSearchUrl(IGameModule game, string league, string queryId) =>
         $"{BaseUrl}/{game.TradeSitePath}/search/{RealmPrefix(game)}{Uri.EscapeDataString(league)}/{Uri.EscapeDataString(queryId)}";
 
@@ -167,8 +195,13 @@ public sealed class OfficialTradeClient(HttpClient http, RateLimiter limiter, IL
                 summary = string.IsNullOrEmpty(name) ? $"{type}{details}" : $"{name}, {type}{details}";
             }
 
+            // Present only on Instant Buyout listings: the token behind the site's "Travel to Hideout" button.
+            var hideout = listing.TryGetProperty("hideout_token", out var ht) && ht.ValueKind == JsonValueKind.String && ht.GetString() is { Length: > 0 } token
+                ? token
+                : null;
+
             var id = entry.TryGetProperty("id", out var idEl) ? idEl.GetString() ?? string.Empty : string.Empty;
-            list.Add(new TradeListing(id, amount, currency, account, online, indexed, summary, icon, type));
+            list.Add(new TradeListing(id, amount, currency, account, online, indexed, summary, icon, type, hideout));
         }
 
         return list;
@@ -262,6 +295,8 @@ public static class HttpClientFactory
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
             ConnectTimeout = TimeSpan.FromSeconds(10),
             EnableMultipleHttp2Connections = true,
+            // No shared cookie jar: the only cookie ever sent (POESESSID) is set per request by the hideout travel call.
+            UseCookies = false,
         };
         var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);

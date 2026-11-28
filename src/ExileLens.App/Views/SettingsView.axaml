@@ -285,6 +285,13 @@
             <TextBlock Classes="label" Text="poe.ninja proxy (optional)" />
             <TextBox Text="{Binding NinjaBaseUrl}" Width="320" PlaceholderText="https://poe.ninja" />
           </StackPanel>
+          <StackPanel Classes="row">
+            <TextBlock Classes="label" Text="POESESSID (optional)" />
+            <TextBox Text="{Binding SessionId, UpdateSourceTrigger=LostFocus}" Width="320" PasswordChar="•"
+                     PlaceholderText="32-character session id" />
+          </StackPanel>
+          <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="560"
+                     Text="Enables “Travel to hideout” on Instant Buyout listings. Copy the POESESSID cookie of your pathofexile.com login; it is stored on this PC and sent only to pathofexile.com. Keep it private — anyone with it can act as your account on the site." />
         </StackPanel>
       </Border>
 

@@ -446,6 +446,19 @@ public sealed partial class SettingsViewModel : PageViewModel
         set => Set(s => s.Trade.NinjaBaseUrl = Uri.TryCreate(value, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? value.TrimEnd('/') : null);
     }
 
+    /// <summary>POESESSID for "Travel to Hideout". Accepts "POESESSID=…" too; anything that is not a valid id clears it.</summary>
+    public string SessionId
+    {
+        get => _settings.Current.Trade.SessionId ?? string.Empty;
+        set
+        {
+            Set(s => s.Trade.SessionId = TradeAccounts.NormalizeSessionId(value));
+            OnPropertyChanged(nameof(HasSessionId));
+        }
+    }
+
+    public bool HasSessionId => _settings.Current.Trade.SessionId is not null;
+
     // ---------- Map modifier colors ----------
     public string SafeColor { get => _settings.Current.Maps.SafeColor; set => SetColor(value, (s, v) => s.Maps.SafeColor = v); }
 
