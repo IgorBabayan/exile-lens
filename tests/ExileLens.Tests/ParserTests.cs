@@ -1,5 +1,6 @@
 global using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ExileLens.Core.Items;
+using ExileLens.Core.Rewards;
 
 namespace ExileLens.Tests;
 
@@ -293,5 +294,18 @@ public sealed class ModifierTextTests
     {
         ModifierText.Normalize("Adds 10(8-12) to 20(18-22) Fire Damage", out var values);
         CollectionAssert.AreEqual(new[] { 10d, 20d }, values);
+    }
+
+    [TestMethod]
+    [DataRow("poe1/twice-corrupted-unique-gloves-advanced.txt", 2)]
+    [DataRow("poe1/twice-corrupted-unique-armour-advanced.txt", 2)]
+    public void TwiceCorruptedItemIsCorruptedAndFlagIsNotAModifier(string fixture, int corruptionImplicits)
+    {
+        var item = Fixture.Parse(fixture, GameId.Poe1);
+
+        Assert.AreEqual(ItemRarity.Unique, item.Rarity);
+        Assert.IsTrue(item.IsCorrupted, "\"Twice Corrupted\" must mark the item as corrupted");
+        Assert.IsFalse(item.Modifiers.Any(m => m.Text.Contains("Corrupted", StringComparison.Ordinal)), "the flag line is not a modifier");
+        Assert.AreEqual(corruptionImplicits, DustCalculator.CountCorruptionImplicits(item));
     }
 }

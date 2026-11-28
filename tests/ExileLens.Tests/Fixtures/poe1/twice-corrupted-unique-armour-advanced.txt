@@ -1,0 +1,42 @@
+Item Class: Body Armours
+Rarity: Unique
+Victario's Influence
+Lacquered Garb
+--------
+Quality: +20% (augmented)
+Evasion Rating: 822 (augmented)
+Energy Shield: 171 (augmented)
+--------
+Requirements:
+Level: 52
+Dex: 76
+Int: 76
+--------
+Sockets: W-W B 
+--------
+Item Level: 80
+--------
+{ Corruption Implicit Modifier — Gem }
++1 to Level of Socketed Gems
+{ Corruption Implicit Modifier — Gem }
++2 to Level of Socketed Projectile Gems
+--------
+{ Unique Modifier — Aura, Gem }
++1 to Level of Socketed Aura Gems
+{ Unique Modifier — Gem }
+Socketed Gems are Supported by Level 30 Generosity Support — Unscalable Value
+{ Unique Modifier — Aura }
+22(20-40)% increased Area of Effect of Aura Skills
+{ Unique Modifier — Aura }
+10(10-15)% increased effect of Non-Curse Auras from your Skills
+{ Unique Modifier — Defences, Evasion, Energy Shield }
+133(120-150)% increased Evasion and Energy Shield
+{ Unique Modifier — Gem }
+Socketed Gems have 45% increased Reservation Efficiency — Unscalable Value
+--------
+"Every life is a story.
+If you're not writing your own,
+you'd better know who's writing it for you!"
+- Victario, the People's Poet
+--------
+Twice Corrupted

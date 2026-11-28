@@ -566,6 +566,23 @@ public sealed class TradeQueryTests
     }
 
     [TestMethod]
+    public void TwiceCorruptedUniqueQueriesCorruptedItems()
+    {
+        var item = Fixture.Parse("poe1/twice-corrupted-unique-gloves-advanced.txt", GameId.Poe1);
+        var builder = new TradeQueryBuilder();
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout);
+        var filters = builder.CreateDefaultFilters(item, null, options);
+
+        var corrupted = filters.Single(f => f.Kind == FilterKind.Corrupted);
+        Assert.IsTrue(corrupted.Enabled);
+        Assert.AreEqual(true, corrupted.BoolValue);
+        Assert.AreEqual("Corrupted", corrupted.Label);
+
+        var misc = builder.Build(item, filters, options)["query"]!["filters"]!["misc_filters"]!["filters"]!;
+        Assert.AreEqual("true", misc["corrupted"]!["option"]!.GetValue<string>());
+    }
+
+    [TestMethod]
     public void CorruptedGemWithoutSupportExcludesImbuedCopies()
     {
         var item = Fixture.Parse("poe1/war-banner-gem.txt", GameId.Poe1);

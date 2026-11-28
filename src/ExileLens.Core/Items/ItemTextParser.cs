@@ -136,6 +136,7 @@ public sealed class ItemTextParser : IItemParser
                 switch (first)
                 {
                     case "Corrupted":
+                    case "Twice Corrupted": // PoE1 double-corrupted items (e.g. Vaal Orb on an already corrupted item).
                         corrupted = true;
                         continue;
                     case "Unidentified":

@@ -1,0 +1,36 @@
+Item Class: Gloves
+Rarity: Unique
+Facebreaker
+Strapped Mitts
+--------
+Quality: +20% (augmented)
+Evasion Rating: 46 (augmented)
+Energy Shield: 11 (augmented)
+--------
+Requirements:
+Level: 24
+--------
+Sockets: W W 
+--------
+Item Level: 80
+--------
+{ Corruption Implicit Modifier — Caster, Curse }
+Curse Enemies with Elemental Weakness on Hit — Unscalable Value
+(Elemental Weakness is a Hex which inficts -15% to all Elemental Resistances. It lasts 8 seconds)
+{ Corruption Implicit Modifier — Life }
+5(4-6)% increased maximum Life
+--------
+{ Unique Modifier — Damage, Physical, Attack }
+609(600-1000)% more Physical Damage with Unarmed Melee Attacks
+(Unarmed Attacks are any Attacks performed with a hand that is not holding any Item)
+{ Unique Modifier — Damage, Critical }
++30% to Global Critical Strike Multiplier
+{ Unique Modifier }
+Extra gore — Unscalable Value
+{ Unique Modifier }
+10% reduced Enemy Stun Threshold
+(The Stun Threshold determines how much Damage can Stun something)
+--------
+Fly like a Storm Crow, crush like a Rhoa
+--------
+Twice Corrupted
