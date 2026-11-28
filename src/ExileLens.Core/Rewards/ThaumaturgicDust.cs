@@ -115,12 +115,15 @@ public static class DustCalculator
     }
 }
 
-/// <summary>PoE 1 unique disenchanting. Returns null for anything that is not a unique listed in the dust table.</summary>
+/// <summary>
+/// PoE 1 unique disenchanting. Returns null for anything that is not a unique listed in the dust table.
+/// Identification does not affect dust, so an unidentified unique is estimated once its name is known (picked by the user).
+/// </summary>
 public sealed class DustEstimator(UniqueDustTable table)
 {
     public DustEstimate? Estimate(ParsedItem item)
     {
-        if (item.Rarity != ItemRarity.Unique || !item.IsIdentified || item.TradeName is not { } name || !table.TryGet(name, out var entry))
+        if (item.Rarity != ItemRarity.Unique || item.TradeName is not { } name || !table.TryGet(name, out var entry))
         {
             return null;
         }

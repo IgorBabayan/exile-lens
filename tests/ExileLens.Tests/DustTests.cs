@@ -60,6 +60,19 @@ public sealed class DustTests
     }
 
     [TestMethod]
+    public void UnidentifiedUniqueHasNoDustUntilChosenThenUsesTheChosenName()
+    {
+        var item = Fixture.Parse("poe1/unidentified-unique-bow.txt", GameId.Poe1); // Imperial Bow, ilvl 84
+        Assert.IsFalse(item.IsIdentified);
+        Assert.IsNull(Dust.Estimate(item), "name unknown before the unique is picked");
+
+        var dust = Dust.Estimate(item.WithName("Lioneye's Glare"))!;
+        Assert.AreEqual(1_707_500L, dust.Amount, "683 × 2500 at ilvl 84");
+        Assert.AreEqual(2_390_500L, dust.AmountAtMaxQuality, "+40% at 20% quality");
+        Assert.IsTrue(dust.IsExact);
+    }
+
+    [TestMethod]
     public void NonUniquesHaveNoDust()
     {
         var item = Fixture.Parse("poe1/rare-gloves.txt", GameId.Poe1);
