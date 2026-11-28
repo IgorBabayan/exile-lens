@@ -21,6 +21,7 @@ public sealed partial class SettingsView : UserControl
     private const int MaxScrollAttempts = 3;
 
     private SectionRequest? _request;
+    private bool _attached;
     private bool _scrollQueued;
     private int _scrollAttempts;
 
@@ -33,12 +34,14 @@ public sealed partial class SettingsView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _attached = true;
         BindRequest();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _attached = false;
 
         // The view model outlives every page view; never let it keep a detached view alive.
         UnbindRequest();
@@ -46,7 +49,7 @@ public sealed partial class SettingsView : UserControl
 
     private void BindRequest()
     {
-        var request = VisualRoot is not null && DataContext is SettingsViewModel vm ? vm.SectionRequest : null;
+        var request = _attached && DataContext is SettingsViewModel vm ? vm.SectionRequest : null;
         if (ReferenceEquals(request, _request))
         {
             return;

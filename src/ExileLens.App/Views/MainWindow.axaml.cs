@@ -26,7 +26,7 @@ public sealed partial class MainWindow : Window
         {
             // Tunnel: runs before the list moves its selection, so a click on the already selected row can be told apart.
             nav.AddHandler(PointerPressedEvent, OnNavPointerPressed, RoutingStrategies.Tunnel);
-            nav.AddHandler(Gestures.TappedEvent, OnNavTapped);
+            nav.AddHandler(InputElement.TappedEvent, OnNavTapped);
         }
     }
 
