@@ -159,6 +159,20 @@ public sealed class ParserTests
     }
 
     [TestMethod]
+    public void ForbiddenTomeIsSanctumResearchWithAreaLevelAndNoFlavourModifiers()
+    {
+        var item = Fixture.Parse("poe1/forbidden-tome.txt", GameId.Poe1);
+
+        Assert.AreEqual(ItemCategory.SanctumResearch, item.Category, "copies as Rarity: Currency but is not exchange currency");
+        Assert.AreEqual(ItemRarity.Currency, item.Rarity);
+        Assert.AreEqual("Forbidden Tome", item.BaseType);
+        Assert.AreEqual(83, item.AreaLevel);
+        Assert.AreEqual(84, item.ItemLevel);
+        Assert.AreEqual(0, item.Modifiers.Count, "the Latin lore is flavour text");
+        Assert.AreEqual(83, item.WithName(null).AreaLevel, "copies keep the area level");
+    }
+
+    [TestMethod]
     public void Poe1MapParsesTierAndModifiers()
     {
         var item = Fixture.Parse("poe1/cemetery-map.txt", GameId.Poe1);

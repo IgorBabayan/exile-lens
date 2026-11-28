@@ -599,6 +599,42 @@ public sealed class TradeQueryTests
     }
 
     [TestMethod]
+    public void ForbiddenTomeSearchesItsTypeAndAreaLevel()
+    {
+        var item = Fixture.Parse("poe1/forbidden-tome.txt", GameId.Poe1);
+        Assert.IsTrue(Games.Poe1.SupportedCategories.Contains(item.Category));
+        Assert.IsFalse(Games.Poe1.BulkPricedCategories.Contains(item.Category), "tomes are not on the currency exchange");
+
+        var builder = new TradeQueryBuilder();
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout);
+        var filters = builder.CreateDefaultFilters(item, Stats(), options);
+        var areaLevel = filters.Single(f => f.Kind == FilterKind.AreaLevel);
+        Assert.IsTrue(areaLevel.Enabled);
+        Assert.AreEqual(83d, areaLevel.Min);
+        Assert.IsFalse(filters.Any(f => f.Kind is FilterKind.Stat or FilterKind.ItemLevel), "flavour text and item level are not searched");
+
+        var query = builder.Build(item, filters, options)["query"]!;
+        Assert.AreEqual("Forbidden Tome", query["type"]!.GetValue<string>());
+        var misc = query["filters"]!["misc_filters"]!["filters"]!;
+        Assert.AreEqual(83d, misc["area_level"]!["min"]!.GetValue<double>());
+        Assert.IsNull(misc["ilvl"]);
+
+        areaLevel.Enabled = false;
+        Assert.IsNull(builder.Build(item, filters, options)["query"]!["filters"]?["misc_filters"]?["filters"]?["area_level"]);
+    }
+
+    [TestMethod]
+    public void AreaLevelFilterNeedsALayoutGroup()
+    {
+        var item = Fixture.Parse("poe1/forbidden-tome.txt", GameId.Poe1);
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout with { AreaLevelGroup = null });
+
+        var filters = new TradeQueryBuilder().CreateDefaultFilters(item, Stats(), options);
+
+        Assert.IsFalse(filters.Any(f => f.Kind == FilterKind.AreaLevel));
+    }
+
+    [TestMethod]
     public void HybridAffixIsOneFilterWithBothStats()
     {
         var item = Fixture.Parse("poe1/fractured-hybrid-boots-advanced.txt", GameId.Poe1);

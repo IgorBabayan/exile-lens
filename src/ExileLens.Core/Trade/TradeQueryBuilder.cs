@@ -24,6 +24,9 @@ public enum FilterKind
 
     /// <summary>Support linked to the mercenary skill named by <see cref="SearchFilter.ParentKey"/>; matches this tier or better.</summary>
     MercenarySupport,
+
+    /// <summary>Area level of the area the item opens (Sanctum Research); searched as this level or higher.</summary>
+    AreaLevel,
 }
 
 /// <summary>A trade item that shares its base type with others and is told apart by a discriminator (transfigured gems).</summary>
@@ -83,7 +86,8 @@ public sealed record TradeFilterLayout(
     string MapTierKey,
     string? FoulbornGroup = null,
     string? SynthesisedGroup = null,
-    string? ImbuedGroup = null);
+    string? ImbuedGroup = null,
+    string? AreaLevelGroup = null);
 
 public interface ITradeQueryBuilder
 {
@@ -193,6 +197,12 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         {
             // A corpse's item level is its corpse level, which drives its value.
             filters.Add(new SearchFilter { Key = "ilvl", Kind = FilterKind.ItemLevel, Label = "Corpse level", Min = corpseLevel, Enabled = true });
+        }
+
+        if (item.Category == ItemCategory.SanctumResearch && item.AreaLevel is { } areaLevel && options.Layout.AreaLevelGroup is not null)
+        {
+            // A tome's area level sets the Sanctum's level and rewards, so it drives the price; its item level does not.
+            filters.Add(new SearchFilter { Key = "area_level", Kind = FilterKind.AreaLevel, Label = "Area level", Min = areaLevel, Enabled = true });
         }
 
         var isGem = item.Category == ItemCategory.Gem;
@@ -522,6 +532,9 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
                     break;
                 case FilterKind.Imbued when layout.ImbuedGroup is { } imbuedGroup:
                     Group(imbuedGroup)["gem_imbued"] = new JsonObject { ["option"] = f.BoolValue == true ? "true" : "false" };
+                    break;
+                case FilterKind.AreaLevel when layout.AreaLevelGroup is { } areaLevelGroup && Range(f.Min, f.Max) is { } areaLevel:
+                    Group(areaLevelGroup)["area_level"] = areaLevel;
                     break;
                 case FilterKind.ItemLevel:
                     Group(layout.ItemLevelGroup)["ilvl"] = Range(f.Min, f.Max);

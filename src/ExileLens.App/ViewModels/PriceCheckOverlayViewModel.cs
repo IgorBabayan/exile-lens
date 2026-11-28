@@ -1221,6 +1221,11 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
             parts.Add($"Item level {ilvl}");
         }
 
+        if (item.AreaLevel is { } areaLevel)
+        {
+            parts.Add($"Area level {areaLevel}");
+        }
+
         if (item.Quality is > 0)
         {
             parts.Add($"{item.Quality}% quality");
