@@ -265,7 +265,7 @@ public sealed partial class FilterLineViewModel : ObservableObject
 /// <summary>One market listing. <see cref="CurrencyIcon"/> is set only when prices are shown with currency art.</summary>
 public sealed partial class ListingItemViewModel(
     string amount, string currencyName, string price, string seller, bool online, string age, string? summary,
-    string? accountName = null, string? hideoutToken = null)
+    string? accountName = null)
     : ObservableObject
 {
     /// <summary>Seller account ("Name#1234"); null when the listing names none. Its profile URL is built only on click.</summary>
@@ -282,11 +282,6 @@ public sealed partial class ListingItemViewModel(
             Formatting.OpenUrl(url);
         }
     }
-
-    /// <summary>Instant Buyout listings only: the token of the trade site's "Travel to Hideout".</summary>
-    public string? HideoutToken { get; } = hideoutToken;
-
-    public bool CanTravel => HideoutToken is not null;
 
     public string Amount { get; } = amount;
 
@@ -457,14 +452,6 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     [ObservableProperty]
     private bool _canOpenTrade;
 
-    /// <summary>Confirmation of the last "Travel to Hideout" click; cleared when the listings change.</summary>
-    [ObservableProperty]
-    private string? _travelMessage;
-
-    /// <summary>Why the last "Travel to Hideout" click failed; cleared when the listings change.</summary>
-    [ObservableProperty]
-    private string? _travelError;
-
     /// <summary>The item is an unidentified unique: the overlay asks which unique it is before searching.</summary>
     [ObservableProperty]
     private bool _isChoosingUnique;
@@ -595,8 +582,6 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
         CancelCurrencyIcons();
         Listings.Clear();
-        TravelMessage = null;
-        TravelError = null;
         OnPropertyChanged(nameof(HasListings));
         HasPrice = false;
         PriceCurrencyIcon = null;
@@ -958,8 +943,6 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
             : $"Exchange rate data · updated {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}";
 
         Listings.Clear();
-        TravelMessage = null;
-        TravelError = null;
         var missingIcons = false;
         foreach (var l in result.Listings.Take(_settings.Current.Trade.MaxListings))
         {
@@ -973,8 +956,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
                 l.SellerOnline == true,
                 l.IndexedAt is { } at ? Formatting.Age(at, _time.GetUtcNow()) : string.Empty,
                 l.ItemSummary,
-                string.IsNullOrWhiteSpace(l.AccountName) ? null : l.AccountName,
-                l.HideoutToken);
+                string.IsNullOrWhiteSpace(l.AccountName) ? null : l.AccountName);
             if (useIcons)
             {
                 row.CurrencyIcon = _currencyIcons.TryGet(game, currency);
@@ -1189,20 +1171,6 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
         // Always reflects the filters currently shown in the overlay.
         Formatting.OpenUrl(_pricing.BuildTradeUrl(_session));
-    }
-
-    /// <summary>The trade site's "Travel to Hideout". The command stays disabled while a request is in flight.</summary>
-    [RelayCommand]
-    private async Task TravelToHideoutAsync(ListingItemViewModel? row)
-    {
-        if (_session is not { } session || row?.HideoutToken is not { } token)
-        {
-            return;
-        }
-
-        var result = await _pricing.TravelToHideoutAsync(session, token, CancellationToken.None);
-        TravelMessage = result.Success ? result.Message : null;
-        TravelError = result.Success ? null : result.Message;
     }
 
     [RelayCommand]

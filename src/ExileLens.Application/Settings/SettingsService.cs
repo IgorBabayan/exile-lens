@@ -121,6 +121,27 @@ public static class SettingsMigrator
                 }
             }
         },
+
+        // 1 → 2: the pathofexile.com sign-in was removed. Its POESESSID is a credential, so it is erased from the
+        // file rather than left behind as an ignored property.
+        [1] = root =>
+        {
+            if (root["trade"] is not JsonObject trade)
+            {
+                return;
+            }
+
+            // Settings are read case-insensitively, so a hand-edited "SessionId" is erased too.
+            var stale = trade
+                .Where(p => p.Key.Equals("sessionId", StringComparison.OrdinalIgnoreCase)
+                            || p.Key.Equals("accountName", StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.Key)
+                .ToList();
+            foreach (var key in stale)
+            {
+                trade.Remove(key);
+            }
+        },
     };
 
     public static JsonObject Migrate(JsonObject root, out bool changed)

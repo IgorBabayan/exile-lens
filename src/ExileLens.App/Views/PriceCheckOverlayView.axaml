@@ -315,12 +315,6 @@
 
     <Expander Grid.Row="1" Header="Market listings" Margin="0,4,0,0" IsExpanded="{Binding ShowListings, Mode=TwoWay}" IsVisible="{Binding HasListings}" Padding="0,2,0,0">
       <!-- Only the listings scroll. Right margin keeps the auto-hide scrollbar off the age column. -->
-      <DockPanel>
-      <!-- Outcome of the last "Travel to hideout" click -->
-      <TextBlock DockPanel.Dock="Top" Text="{Binding TravelMessage}" Classes="caption" TextWrapping="Wrap" Margin="0,0,14,4"
-                 IsVisible="{Binding TravelMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <TextBlock DockPanel.Dock="Top" Text="{Binding TravelError}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,14,4"
-                 IsVisible="{Binding TravelError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <ScrollViewer MaxHeight="340" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <ItemsControl ItemsSource="{Binding Listings}" Margin="0,0,14,0">
         <ItemsControl.ItemsPanel>
@@ -340,7 +334,7 @@
                 </StackPanel>
               </Panel>
               <StackPanel Grid.Column="1" Margin="8,0">
-                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*">
                   <Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="{DynamicResource SafeBrush}" IsVisible="{Binding Online}" VerticalAlignment="Center" />
                   <!-- Seller: opens the pathofexile.com profile when the listing names an account -->
                   <Button Grid.Column="1" Classes="link" HorizontalAlignment="Left" Command="{Binding OpenProfileCommand}"
@@ -348,12 +342,6 @@
                     <TextBlock Text="{Binding Seller}" Classes="secondary" TextTrimming="CharacterEllipsis" />
                   </Button>
                   <TextBlock Grid.Column="1" Text="{Binding Seller}" Classes="secondary" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasProfile}" />
-                  <!-- Instant Buyout only: the trade site's "Travel to Hideout" -->
-                  <Button Grid.Column="2" Classes="icon" Padding="3" Margin="4,-3,0,-3" VerticalAlignment="Center" IsVisible="{Binding CanTravel}"
-                          Command="{Binding $parent[UserControl].((vm:PriceCheckOverlayViewModel)DataContext).TravelToHideoutCommand}"
-                          CommandParameter="{Binding}" ToolTip.Tip="Travel to hideout">
-                    <Path Classes="icon" Width="12" Height="12" Data="{StaticResource IconHideout}" />
-                  </Button>
                 </Grid>
                 <TextBlock Text="{Binding Summary}" Classes="caption" TextTrimming="CharacterEllipsis" />
               </StackPanel>
@@ -363,7 +351,6 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       </ScrollViewer>
-      </DockPanel>
     </Expander>
 
   <StackPanel Grid.Row="2" Spacing="0" IsVisible="{Binding !IsChoosingUnique}">

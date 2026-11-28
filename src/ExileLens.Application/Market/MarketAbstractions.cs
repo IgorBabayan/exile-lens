@@ -19,8 +19,7 @@ public sealed record TradeListing(
     DateTimeOffset? Indexed,
     string? ItemSummary,
     string? Icon = null,
-    string? TypeLine = null,
-    string? HideoutToken = null);
+    string? TypeLine = null);
 
 public sealed class TradeRateLimitedException(TimeSpan retryAfter, string policy)
     : Exception($"Trade API rate limit reached for '{policy}'. Retry in {retryAfter.TotalSeconds:0} s.")
@@ -37,13 +36,6 @@ public interface ITradeClient
     Task<IReadOnlyList<TradeListing>> FetchAsync(IGameModule game, string queryId, IReadOnlyList<string> ids, CancellationToken cancellationToken);
     string BuildSearchUrl(IGameModule game, string league, string queryId);
     string BuildSearchUrl(IGameModule game, string league, JsonObject query);
-
-    /// <summary>
-    /// The trade site's "Travel to Hideout" for an Instant Buyout listing: the game (running and logged in to the same
-    /// account as <paramref name="sessionId"/>) takes the player to the seller's hideout. Throws
-    /// <see cref="MarketUnavailableException"/> with a user-facing message when the site refuses.
-    /// </summary>
-    Task TravelToHideoutAsync(IGameModule game, string hideoutToken, string sessionId, CancellationToken cancellationToken);
 }
 
 public interface ITradeDataProvider
