@@ -413,6 +413,9 @@ public sealed class PriceCheckServiceTests
             Assert.AreEqual("Lioneye's Glare", chosen.Item.Name);
             Assert.AreEqual("Test", chosen.League);
             StringAssert.Contains(service.BuildTradeUrl(chosen), "url");
+
+            Assert.IsNull(service.EstimateRewardsLocal(session, null).Dust, "no dust before the unique is known");
+            Assert.AreEqual(1_707_500L, service.EstimateRewardsLocal(chosen, null).Dust?.Amount, "the chosen unique shows its dust");
         }
     }
 
