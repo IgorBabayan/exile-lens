@@ -15,12 +15,12 @@
       <Setter Property="MinHeight" Value="34" />
     </Style>
   </UserControl.Styles>
-  <ScrollViewer>
-    <StackPanel Margin="{DynamicResource PagePadding}" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+  <ScrollViewer x:Name="Scroller">
+    <StackPanel x:Name="SectionsHost" Margin="{DynamicResource PagePadding}" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
       <TextBlock Text="Settings" Classes="display" />
 
       <!-- General -->
-      <Border Classes="panel">
+      <Border x:Name="SectionGeneral" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="General" Classes="subtitle" />
           <StackPanel Classes="row">
@@ -53,7 +53,7 @@
       </Border>
 
       <!-- Appearance -->
-      <Border Classes="panel">
+      <Border x:Name="SectionAppearance" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="Appearance" Classes="subtitle" />
           <StackPanel Classes="row">
@@ -123,7 +123,7 @@
       </Border>
 
       <!-- Leagues -->
-      <Border Classes="panel">
+      <Border x:Name="SectionLeagues" Classes="panel">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Leagues" Classes="subtitle" VerticalAlignment="Center" />
@@ -154,7 +154,7 @@
       </Border>
 
       <!-- Shortcuts -->
-      <Border Classes="panel">
+      <Border x:Name="SectionShortcuts" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="Keyboard shortcuts" Classes="subtitle" />
           <TextBlock Classes="caption" TextWrapping="Wrap"
@@ -186,7 +186,7 @@
       </Border>
 
       <!-- Chat -->
-      <Border Classes="panel">
+      <Border x:Name="SectionChat" Classes="panel">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Chat" Classes="subtitle" VerticalAlignment="Center" />
@@ -228,7 +228,7 @@
       </Border>
 
       <!-- Trade -->
-      <Border Classes="panel">
+      <Border x:Name="SectionTrade" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="Trade" Classes="subtitle" />
           <StackPanel Classes="row">
@@ -309,7 +309,7 @@
       </Border>
 
       <!-- Map modifiers -->
-      <Border Classes="panel">
+      <Border x:Name="SectionMapModifiers" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="Map modifiers" Classes="subtitle" />
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="Profiles, thresholds and dangerous combinations are managed on the Map Modifiers page." />
@@ -338,7 +338,7 @@
       </Border>
 
       <!-- Disenchantment -->
-      <Border Classes="panel">
+      <Border x:Name="SectionDisenchantment" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="Disenchantment" Classes="subtitle" />
           <ToggleSwitch IsChecked="{Binding DisenchantEnabled}" OnContent="Estimate disenchantment / vendor rewards" OffContent="Estimate disenchantment / vendor rewards" />
@@ -349,7 +349,7 @@
       </Border>
 
       <!-- Updates -->
-      <Border Classes="panel">
+      <Border x:Name="SectionUpdates" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="Updates" Classes="subtitle" />
           <TextBlock Text="{Binding CurrentVersion, StringFormat='Installed version {0}'}" Classes="secondary" />

@@ -223,6 +223,59 @@
   <Style Selector="ListBox.nav ListBoxItem:selected Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
   </Style>
+  <!-- Settings group rows: indented under the parent's label, slimmer and quieter until selected. -->
+  <Style Selector="ListBox.nav Grid.child">
+    <Setter Property="Margin" Value="28,-3,0,-3" />
+  </Style>
+  <Style Selector="ListBox.nav Grid.child TextBlock">
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected Grid.child TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <!-- Chevron that expands a nav group; a bare template so Fluent's checked/pressed fills never show. -->
+  <Style Selector="ToggleButton.nav-expander">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="Margin" Value="4,-4,-6,-4" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{DynamicResource RadiusSmall}">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.nav-expander:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.nav-expander Path.chevron">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Stroke" Value="{DynamicResource TextSecondaryBrush}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="RenderTransform" Value="rotate(0deg)" />
+  </Style>
+  <!-- Rotation is a render transform only: expanding costs no extra layout for the chevron. -->
+  <Style Selector="Window:not(.no-anim) ToggleButton.nav-expander Path.chevron">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="{StaticResource DurationFast}" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.nav-expander:checked Path.chevron">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
 
   <Style Selector="ListBox.plain">
     <Setter Property="Background" Value="Transparent" />

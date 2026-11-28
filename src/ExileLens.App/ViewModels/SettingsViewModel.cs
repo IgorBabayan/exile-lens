@@ -686,6 +686,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
     }
 
+    /// <summary>Sidebar jumps to a group; the view scrolls once its layout is ready.</summary>
+    public SectionRequest SectionRequest { get; } = new();
+
+    public void ScrollTo(SettingsSection section) => SectionRequest.Request(section);
+
     private void Set(Action<AppSettings> mutate, [CallerMemberName] string? name = null)
     {
         _settings.Update(mutate);
