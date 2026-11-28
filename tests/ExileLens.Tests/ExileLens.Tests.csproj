@@ -20,5 +20,11 @@
     <None Include="Fixtures\**\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\.github\workflows\*.yml" Link="Workflows\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Themes\ScrollBar.axaml" Link="Themes\ScrollBar.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ExileLens.App\Views\SettingsView.axaml" Link="Views\SettingsView.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ExileLens.App\Views\MainWindow.axaml" Link="Views\MainWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Avalonia-free sidebar/settings navigation model, compiled in directly (the app itself is a WinExe with UI dependencies). -->
+    <Compile Include="..\..\src\ExileLens.App\ViewModels\SettingsNavigation.cs" Link="App\SettingsNavigation.cs" />
   </ItemGroup>
 </Project>
