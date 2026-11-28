@@ -16,7 +16,6 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<RateLimiter>();
         services.AddSingleton<OfficialTradeClient>();
         services.AddSingleton<ITradeClient>(sp => sp.GetRequiredService<OfficialTradeClient>());
-        services.AddSingleton<ITradeSessionClient>(sp => sp.GetRequiredService<OfficialTradeClient>());
         services.AddSingleton<ITradeDataProvider, TradeDataProvider>();
         services.AddSingleton<IMarketDataProvider, PoeNinjaMarketDataProvider>();
         services.AddSingleton<IUpdateService, GitHubUpdateService>();

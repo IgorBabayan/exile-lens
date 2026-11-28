@@ -9,22 +9,14 @@
 | Leagues | `GET /api/trade/data/leagues` (realm `pc`) | `GET /api/trade2/data/leagues` (realm `poe2`) |
 | Stat ids | `GET /api/trade/data/stats` | `GET /api/trade2/data/stats` |
 | Website | `/trade/search/{league}/{id}` | `/trade2/search/poe2/{league}/{id}` |
-| Travel to hideout (Instant Buyout) | `POST /api/trade/whisper` | `POST /api/trade2/whisper` |
 | Seller profile (browser) | `/account/view-profile/{Name-1234}` | same |
-| Account check (sign-in) | `GET /character-window/get-account-name` | same |
 
 - These endpoints back the trade website and are **not** part of GGG's documented OAuth API. Exile Lens uses them
-  read-only: one search per user action, no cookies on searches, and nothing is purchased or whispered automatically.
-- The one exception is **Travel to hideout**, sent only when the user clicks it on an Instant Buyout listing: the
-  listing's `hideout_token` is posted (`{"token":…,"continue":true}`) with the user's own `POESESSID` cookie, which is
-  optional, stored locally and sent to `www.pathofexile.com` only. The shared HTTP client keeps no cookie jar. The game
-  must be running and logged in to the same account.
-- The `POESESSID` comes from **Settings → Trade → Sign in with pathofexile.com**: a native web view (WebView2,
-  WKWebView or WebKit, loaded only when the window opens) shows the site's own sign-in page, starting without any
-  pathofexile.com cookies (InPrivate / non-persistent where the engine supports it). After each page load outside
-  `/login`, the `POESESSID` cookie is checked once with the account-check endpoint; the site sets it for visitors too,
-  so it is kept only when the site returns an account name. Exile Lens never sees the password. "Sign in again"
-  replaces the stored value, "Check" re-runs the account check, and the value can still be pasted by hand.
+  read-only and anonymously: one search per user action, and nothing is purchased or whispered automatically.
+- Exile Lens has no pathofexile.com sign-in and stores no account credentials or `POESESSID`. The shared HTTP client
+  keeps no cookie jar and sends no cookies. Settings files from older builds have their stored `POESESSID` erased on
+  first load (settings schema 2).
+- A listing's seller name is a link: clicking it opens the seller's profile page in the default browser.
 - Rate limits are read from `X-Rate-Limit-Policy`, `X-Rate-Limit-Rules`, `X-Rate-Limit-{rule}` and
   `X-Rate-Limit-{rule}-State`, with one request of headroom per window. `429` responses honour `Retry-After`.
   Limits are never bypassed (no proxies, no account rotation).

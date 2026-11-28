@@ -34,7 +34,6 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<ICurrencyConversionService, CurrencyConversionService>();
         services.AddSingleton<PriceCheckService>();
         services.AddSingleton<IPriceEstimationService>(sp => sp.GetRequiredService<PriceCheckService>());
-        services.AddSingleton<TradeSessionService>();
         services.AddSingleton<IItemCaptureService, ItemCaptureService>();
         services.AddSingleton<IGameDetectionService, GameDetectionService>();
         services.AddSingleton<IChatCommandService, ChatCommandService>();

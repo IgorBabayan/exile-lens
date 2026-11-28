@@ -121,7 +121,7 @@
   <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
   </Style>
-  <!-- Text that opens a web page: no chrome, accent underline on hover -->
+  <!-- Text that opens a web page: no chrome, always underlined so it reads as a link; accent color on hover -->
   <Style Selector="Button.link">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -136,9 +136,11 @@
   <Style Selector="Button.link:pressed">
     <Setter Property="RenderTransform" Value="none" />
   </Style>
+  <Style Selector="Button.link TextBlock">
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
   <Style Selector="Button.link:pointerover TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="TextDecorations" Value="Underline" />
   </Style>
 
   <Style Selector="ToggleButton.icon">

@@ -33,8 +33,6 @@ public sealed class SettingsTests
             s.Appearance.Theme = ThemeMode.Dark;
             s.Poe2.League = "Rise of the Abyssal";
             s.Trade.MinimumTradeValue = 2.5m;
-            s.Trade.SessionId = "0123456789abcdef0123456789abcdef";
-            s.Trade.AccountName = "Exile#1234";
         });
         await service.FlushAsync();
 
@@ -46,8 +44,6 @@ public sealed class SettingsTests
         Assert.AreEqual(ThemeMode.Dark, reloaded.Current.Appearance.Theme);
         Assert.AreEqual("Rise of the Abyssal", reloaded.Current.Poe2.League);
         Assert.AreEqual(2.5m, reloaded.Current.Trade.MinimumTradeValue);
-        Assert.AreEqual("0123456789abcdef0123456789abcdef", reloaded.Current.Trade.SessionId);
-        Assert.AreEqual("Exile#1234", reloaded.Current.Trade.AccountName);
         Assert.AreEqual(AppSettings.CurrentSchemaVersion, reloaded.Current.SchemaVersion);
     }
 
@@ -58,10 +54,56 @@ public sealed class SettingsTests
         var migrated = SettingsMigrator.Migrate(root, out var changed);
 
         Assert.IsTrue(changed);
-        Assert.AreEqual(1, migrated["schemaVersion"]!.GetValue<int>());
+        Assert.AreEqual(AppSettings.CurrentSchemaVersion, migrated["schemaVersion"]!.GetValue<int>());
         Assert.IsNull(migrated["priceCheckHotkey"]);
         Assert.AreEqual("Ctrl+Q", migrated["poe1"]!["priceCheckHotkey"]!.GetValue<string>());
         Assert.AreEqual("Ctrl+Q", migrated["poe2"]!["priceCheckHotkey"]!.GetValue<string>());
+    }
+
+    [TestMethod]
+    public void StoredSessionIdIsErasedWhenMigratingToSchema2()
+    {
+        var root = JsonNode.Parse("""
+            { "schemaVersion": 1,
+              "trade": { "maxListings": 40, "sessionId": "0123456789abcdef0123456789abcdef", "AccountName": "Exile#1234", "SessionID": "x" } }
+            """)!.AsObject();
+        var migrated = SettingsMigrator.Migrate(root, out var changed);
+
+        Assert.IsTrue(changed);
+        Assert.AreEqual(2, migrated["schemaVersion"]!.GetValue<int>());
+        var trade = migrated["trade"]!.AsObject();
+        CollectionAssert.AreEqual(new[] { "maxListings" }, trade.Select(p => p.Key).ToArray(), "every spelling of the removed keys is erased");
+        Assert.AreEqual(40, trade["maxListings"]!.GetValue<int>());
+    }
+
+    [TestMethod]
+    public void SchemaMigrationToleratesAMissingTradeSection()
+    {
+        var root = JsonNode.Parse("""{ "schemaVersion": 1, "trade": null }""")!.AsObject();
+        SettingsMigrator.Migrate(root, out var changed);
+        Assert.IsTrue(changed);
+
+        var current = JsonNode.Parse("""{ "schemaVersion": 2, "trade": { "sessionId": "kept-by-a-newer-schema" } }""")!.AsObject();
+        SettingsMigrator.Migrate(current, out var unchanged);
+        Assert.IsFalse(unchanged, "an up-to-date file is not rewritten");
+    }
+
+    [TestMethod]
+    public async Task OldSettingsFileLosesItsSessionIdOnDisk()
+    {
+        using var paths = new TempPaths();
+        var file = Path.Combine(paths.DataDirectory, "settings.json");
+        await File.WriteAllTextAsync(file, """
+            { "schemaVersion": 1, "trade": { "minimumTradeValue": 3, "sessionId": "0123456789abcdef0123456789abcdef", "accountName": "Exile#1234" } }
+            """);
+        var service = new SettingsService(paths, NullLogger<SettingsService>.Instance);
+        await service.LoadAsync();
+        await service.FlushAsync();
+
+        Assert.AreEqual(3m, service.Current.Trade.MinimumTradeValue, "other settings survive");
+        var saved = await File.ReadAllTextAsync(file);
+        Assert.IsFalse(saved.Contains("0123456789abcdef0123456789abcdef", StringComparison.Ordinal), "the credential is not left on disk");
+        Assert.IsFalse(saved.Contains("Exile#1234", StringComparison.Ordinal));
     }
 
     [TestMethod]
@@ -310,21 +352,10 @@ public sealed class PriceCheckServiceTests
 
         public Task<IReadOnlyList<TradeListing>> FetchAsync(IGameModule game, string queryId, IReadOnlyList<string> ids, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<TradeListing>>(ids.Select((id, i) =>
-                new TradeListing(id, 10 + i, "exalted", $"acc{id}", true, null, null, HideoutToken: i % 2 == 0 ? $"hideout-{id}" : null)).ToList());
+                new TradeListing(id, 10 + i, "exalted", $"acc{id}", true, null, null)).ToList());
 
         public string BuildSearchUrl(IGameModule game, string league, string queryId) => $"url/{queryId}";
         public string BuildSearchUrl(IGameModule game, string league, JsonObject query) => "url?q";
-
-        public List<(GameId Game, string Token, string SessionId)> Travels { get; } = [];
-
-        /// <summary>Thrown by the next travel request instead of succeeding.</summary>
-        public Exception? TravelFailure { get; set; }
-
-        public Task TravelToHideoutAsync(IGameModule game, string hideoutToken, string sessionId, CancellationToken cancellationToken)
-        {
-            Travels.Add((game.Game, hideoutToken, sessionId));
-            return TravelFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
-        }
     }
 
     private sealed class FakeTradeData : ITradeDataProvider
@@ -353,19 +384,15 @@ public sealed class PriceCheckServiceTests
             Task.FromResult<PriceEstimate?>(new PriceEstimate(valuationCurrency, 1, 1, 1, 1, 0, 0, EstimateConfidence.High, DateTimeOffset.UtcNow, false, "fake"));
     }
 
-    private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(string? sessionId = null, TradeListingStatus? status = null)
+    private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(TradeListingStatus? status = null)
     {
         var paths = new TempPaths();
         var settings = new SettingsService(paths, NullLogger<SettingsService>.Instance);
         await settings.LoadAsync();
-        settings.Update(s =>
+        if (status is { } listingStatus)
         {
-            s.Trade.SessionId = sessionId;
-            if (status is { } listingStatus)
-            {
-                s.Trade.ListingStatus = listingStatus;
-            }
-        });
+            settings.Update(s => s.Trade.ListingStatus = listingStatus);
+        }
         var trade = new FakeTrade();
         var market = new FakeMarket();
         var rates = new CurrencyConversionService(market, TimeProvider.System, NullLogger<CurrencyConversionService>.Instance);
@@ -421,7 +448,7 @@ public sealed class PriceCheckServiceTests
     }
 
     [TestMethod]
-    public async Task InstantBuyoutListingsCarryTheirHideoutToken()
+    public async Task ListingsCarryTheirSellerAccount()
     {
         var (service, trade, paths) = await CreateAsync();
         using (paths)
@@ -431,65 +458,8 @@ public sealed class PriceCheckServiceTests
             trade.Gate.SetResult();
             var result = await service.RunAsync(session, CancellationToken.None);
 
-            Assert.AreEqual("hideout-id0", result.Listings.Single(l => l.Id == "id0").HideoutToken);
-            Assert.IsNull(result.Listings.Single(l => l.Id == "id1").HideoutToken);
             Assert.AreEqual("accid0", result.Listings.Single(l => l.Id == "id0").AccountName);
-        }
-    }
-
-    [TestMethod]
-    public async Task HideoutTravelNeedsASessionId()
-    {
-        var (service, trade, paths) = await CreateAsync();
-        using (paths)
-        {
-            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
-            var result = await service.TravelToHideoutAsync(session, "hideout-id0", CancellationToken.None);
-
-            Assert.IsFalse(result.Success);
-            Assert.AreEqual(PriceCheckService.MissingSessionMessage, result.Message);
-            Assert.AreEqual(0, trade.Travels.Count, "nothing is sent without a session id");
-        }
-    }
-
-    [TestMethod]
-    public async Task HideoutTravelSendsTheTokenWithTheNormalizedSessionId()
-    {
-        var (service, trade, paths) = await CreateAsync("0123456789abcdef0123456789abcdef");
-        using (paths)
-        {
-            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
-            var result = await service.TravelToHideoutAsync(session, "hideout-id0", CancellationToken.None);
-
-            Assert.IsTrue(result.Success);
-            Assert.AreEqual(1, trade.Travels.Count);
-            Assert.AreEqual((GameId.Poe2, "hideout-id0", "0123456789abcdef0123456789abcdef"), trade.Travels[0]);
-
-            Assert.IsFalse((await service.TravelToHideoutAsync(session, string.Empty, CancellationToken.None)).Success);
-            Assert.AreEqual(1, trade.Travels.Count, "a listing without a token is never sent");
-        }
-    }
-
-    [TestMethod]
-    public async Task HideoutTravelFailuresBecomeMessages()
-    {
-        var (service, trade, paths) = await CreateAsync("0123456789abcdef0123456789abcdef");
-        using (paths)
-        {
-            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
-
-            trade.TravelFailure = new MarketUnavailableException("Trade service: You must be logged in to the game");
-            var siteError = await service.TravelToHideoutAsync(session, "t", CancellationToken.None);
-            Assert.IsFalse(siteError.Success);
-            StringAssert.Contains(siteError.Message, "logged in to the game");
-
-            trade.TravelFailure = new TradeRateLimitedException(TimeSpan.FromSeconds(30), "trade2:whisper");
-            StringAssert.Contains((await service.TravelToHideoutAsync(session, "t", CancellationToken.None)).Message, "rate limit");
-
-            trade.TravelFailure = new HttpRequestException("offline");
-            var offline = await service.TravelToHideoutAsync(session, "t", CancellationToken.None);
-            Assert.IsFalse(offline.Success);
-            Assert.AreEqual("The trade site is unavailable right now.", offline.Message);
+            Assert.AreEqual("accid1", result.Listings.Single(l => l.Id == "id1").AccountName);
         }
     }
 

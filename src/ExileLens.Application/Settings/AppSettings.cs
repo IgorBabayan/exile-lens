@@ -27,7 +27,7 @@ public enum GameSelection
 
 public sealed class AppSettings
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public GeneralSettings General { get; set; } = new();
@@ -101,16 +101,6 @@ public sealed class TradeSettings
 
     /// <summary>Optional base URL of a self-hosted caching proxy for poe.ninja (recommended by poe.ninja for desktop clients).</summary>
     public string? NinjaBaseUrl { get; set; }
-
-    /// <summary>
-    /// POESESSID of the user's pathofexile.com login (normalized, see <see cref="TradeAccounts.NormalizeSessionId"/>).
-    /// Needed only for "Travel to Hideout" on Instant Buyout listings; sent to www.pathofexile.com and nowhere else.
-    /// Set by "Sign in with pathofexile.com" in Settings, or pasted by hand.
-    /// </summary>
-    public string? SessionId { get; set; }
-
-    /// <summary>Account ("Name#1234") the site reported for <see cref="SessionId"/>; null until it has been checked.</summary>
-    public string? AccountName { get; set; }
 }
 
 public sealed class MapSettings

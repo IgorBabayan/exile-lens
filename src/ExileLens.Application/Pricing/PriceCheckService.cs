@@ -39,9 +39,6 @@ public sealed record PriceCheckResult(
     TimeSpan NetworkTime,
     string? IconUrl = null);
 
-/// <summary>Outcome of a "Travel to Hideout" request; <see cref="Message"/> is shown to the user either way.</summary>
-public sealed record HideoutTravelResult(bool Success, string Message);
-
 public interface IPriceEstimationService
 {
     /// <summary>Creates a session with default filters. Uses cached stat data only; never blocks on the network.</summary>
@@ -71,12 +68,6 @@ public interface IPriceEstimationService
 
     /// <summary>Icon URLs of the uniques an unidentified item may be, keyed by unique name. Empty when unknown.</summary>
     Task<IReadOnlyDictionary<string, string>> GetUniqueIconUrlsAsync(PriceCheckSession session, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Travels to the hideout of an Instant Buyout seller (the trade site's "Travel to Hideout") using the POESESSID from
-    /// Settings. Never throws for network or site errors: the result carries the message to show.
-    /// </summary>
-    Task<HideoutTravelResult> TravelToHideoutAsync(PriceCheckSession session, string hideoutToken, CancellationToken cancellationToken);
 }
 
 public sealed class PriceCheckService : IPriceEstimationService
@@ -313,37 +304,6 @@ public sealed class PriceCheckService : IPriceEstimationService
         }
     }
 
-    public async Task<HideoutTravelResult> TravelToHideoutAsync(PriceCheckSession session, string hideoutToken, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(hideoutToken))
-        {
-            return new HideoutTravelResult(false, "This listing has no hideout to travel to.");
-        }
-
-        if (TradeAccounts.NormalizeSessionId(_settings.Current.Trade.SessionId) is not { } sessionId)
-        {
-            return new HideoutTravelResult(false, MissingSessionMessage);
-        }
-
-        try
-        {
-            await _trade.TravelToHideoutAsync(session.Game, hideoutToken, sessionId, cancellationToken).ConfigureAwait(false);
-            return new HideoutTravelResult(true, "Travelling to the seller's hideout…");
-        }
-        catch (Exception ex) when (ex is TradeRateLimitedException or MarketUnavailableException)
-        {
-            return new HideoutTravelResult(false, ex.Message);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TimeoutException
-                                   || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            _logger.LogWarning(ex, "Hideout travel failed");
-            return new HideoutTravelResult(false, "The trade site is unavailable right now.");
-        }
-    }
-
-    public const string MissingSessionMessage = "Sign in with pathofexile.com in Settings → Trade to travel to hideouts.";
-
     private PriceCheckResult Failed(PriceCheckSession session, CurrencyRates rates, DateTimeOffset now, string message, long started) =>
         new(PriceEstimate.Unavailable(session.ValuationCurrency, "Official trade", now), [], null,
             ComputeRewards(session, rates, null), message, false, _time.GetElapsedTime(started), PeekIconUrl(session));
@@ -406,7 +366,7 @@ public sealed class PriceCheckService : IPriceEstimationService
             {
                 var name = session.Game.TradeCurrencyNames.GetValueOrDefault(l.Currency, l.Currency);
                 decimal? value = rates.TryConvert(l.Amount, name, session.ValuationCurrency, out var v) ? v : null;
-                listings.Add(new MarketListing(l.Id, new CurrencyAmount(l.Amount, name), value, l.AccountName, l.Online, l.Indexed, l.ItemSummary, l.HideoutToken));
+                listings.Add(new MarketListing(l.Id, new CurrencyAmount(l.Amount, name), value, l.AccountName, l.Online, l.Indexed, l.ItemSummary));
             }
 
             var estimate = ListingPriceEstimator.Estimate(listings, search.Total, session.ValuationCurrency, _time.GetUtcNow());
