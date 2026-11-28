@@ -143,6 +143,13 @@ public static class ModifierText
                 continue;
             }
 
+            // Advanced copy marks an elided name with "(...)": "War Banner(...) Gems". Trade text has no marker.
+            if (c == '(' && ElisionLength(text, i) is var elision and > 0)
+            {
+                i += elision;
+                continue;
+            }
+
             // The game may glue a zero-width space (or BOM) before a granted gem's name; it is invisible and never in trade text.
             if (c is '\u200B' or '\uFEFF')
             {
@@ -198,7 +205,10 @@ public static class ModifierText
 
     public static string Normalize(string text) => Normalize(text.AsSpan(), out _);
 
-    /// <summary>Removes advanced-copy roll ranges ("+85(80-89) to ..." → "+85 to ...") for display.</summary>
+    /// <summary>
+    /// Removes advanced-copy roll ranges ("+85(80-89) to ..." → "+85 to ...") and elision markers
+    /// ("War Banner(...) Gems" → "War Banner Gems") for display.
+    /// </summary>
     public static string StripRanges(ReadOnlySpan<char> text)
     {
         if (text.IndexOf('(') < 0)
@@ -209,6 +219,19 @@ public static class ModifierText
         var sb = new StringBuilder(text.Length);
         for (var i = 0; i < text.Length; i++)
         {
+            if (text[i] == '(' && ElisionLength(text, i) is var elision and > 0)
+            {
+                i += elision - 1;
+
+                // "Banner (...) Gems" would leave a double space behind.
+                if (sb.Length > 0 && sb[^1] == ' ' && i + 1 < text.Length && text[i + 1] == ' ')
+                {
+                    i++;
+                }
+
+                continue;
+            }
+
             if (text[i] == '(' && i > 0 && char.IsAsciiDigit(text[i - 1]))
             {
                 var close = text[i..].IndexOf(')');
@@ -223,6 +246,18 @@ public static class ModifierText
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>Length of an elision marker ("(...)" or "(…)") starting at <paramref name="i"/>; 0 when there is none.</summary>
+    private static int ElisionLength(ReadOnlySpan<char> text, int i)
+    {
+        var rest = text[i..];
+        if (rest.StartsWith("(...)", StringComparison.Ordinal))
+        {
+            return 5;
+        }
+
+        return rest.StartsWith("(\u2026)", StringComparison.Ordinal) ? 3 : 0;
     }
 
     private static bool IsNumberStart(ReadOnlySpan<char> text, int i)

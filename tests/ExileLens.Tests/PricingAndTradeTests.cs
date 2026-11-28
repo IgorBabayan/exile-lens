@@ -161,6 +161,24 @@ public sealed class TradeQueryTests
     }
 
     [TestMethod]
+    public void ElidedGemNameModifierBecomesAStatFilter()
+    {
+        var item = Fixture.Parse("poe1/replica-dragonfangs-flight-advanced.txt", GameId.Poe1);
+        var stats = new StatIndex(
+        [
+            new TradeStat("explicit.stat_war_banner_level", "+# to Level of all War Banner Gems", "explicit"),
+            new TradeStat("explicit.stat_all_ele_res", "+#% to all Elemental Resistances", "explicit"),
+        ]);
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout);
+
+        var filters = new TradeQueryBuilder().CreateDefaultFilters(item, stats, options);
+
+        var gemLevel = filters.Single(f => f.StatId == "explicit.stat_war_banner_level");
+        Assert.AreEqual("+3 to Level of all War Banner Gems", gemLevel.Label);
+        Assert.AreEqual(3d, gemLevel.RolledValue);
+    }
+
+    [TestMethod]
     public void UnidentifiedUniqueSearchesItsBaseUntilAUniqueIsChosen()
     {
         var item = Fixture.Parse("poe1/unidentified-unique-bow.txt", GameId.Poe1);

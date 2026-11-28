@@ -124,6 +124,18 @@ public sealed class ParserTests
     }
 
     [TestMethod]
+    public void ElidedGemNameModifierIsKept()
+    {
+        var item = Fixture.Parse("poe1/replica-dragonfangs-flight-advanced.txt", GameId.Poe1);
+
+        Assert.AreEqual("Replica Dragonfang's Flight", item.Name);
+        Assert.AreEqual(5, item.Modifiers.Count, "implicit + four unique modifiers; reminder and flavour text are ignored");
+        var gemLevel = item.Modifiers.Single(m => m.Pattern == "# to Level of all War Banner Gems");
+        Assert.AreEqual("+3 to Level of all War Banner Gems", gemLevel.Text);
+        Assert.AreEqual(3d, gemLevel.PrimaryValue);
+    }
+
+    [TestMethod]
     public void WaystoneParsesTierPropertiesAndMods()
     {
         var item = Fixture.Parse("poe2/waystone-t15.txt", GameId.Poe2);
@@ -249,6 +261,9 @@ public sealed class ModifierTextTests
     [DataRow("1.5% of Physical Attack Damage Leeched as Life", "#% of Physical Attack Damage Leeched as Life", 1.5d)]
     [DataRow("Monsters  are   Hexproof", "Monsters are Hexproof", double.NaN)]
     [DataRow("+#% to Fire Resistance", "#% to Fire Resistance", double.NaN)]
+    [DataRow("+3 to Level of all War Banner(...) Gems", "# to Level of all War Banner Gems", 3d)]
+    [DataRow("+3 to Level of all War Banner(\u2026) Gems", "# to Level of all War Banner Gems", 3d)]
+    [DataRow("+3 to Level of all War Banner (...) Gems", "# to Level of all War Banner Gems", 3d)]
     public void NormalizeProducesStablePatterns(string input, string expected, double firstValue)
     {
         var pattern = ModifierText.Normalize(input, out var values);
@@ -261,6 +276,16 @@ public sealed class ModifierTextTests
         {
             Assert.AreEqual(firstValue, values[0], 1e-9);
         }
+    }
+
+    [TestMethod]
+    [DataRow("+3 to Level of all War Banner(...) Gems", "+3 to Level of all War Banner Gems")]
+    [DataRow("+3 to Level of all War Banner (...) Gems", "+3 to Level of all War Banner Gems")]
+    [DataRow("+85(80-89) to maximum Life", "+85 to maximum Life")]
+    [DataRow("#% increased Armour (Local)", "#% increased Armour (Local)")]
+    public void StripRangesRemovesRangesAndElisionMarkers(string input, string expected)
+    {
+        Assert.AreEqual(expected, ModifierText.StripRanges(input));
     }
 
     [TestMethod]
