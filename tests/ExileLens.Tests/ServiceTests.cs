@@ -34,6 +34,7 @@ public sealed class SettingsTests
             s.Poe2.League = "Rise of the Abyssal";
             s.Trade.MinimumTradeValue = 2.5m;
             s.Trade.SessionId = "0123456789abcdef0123456789abcdef";
+            s.Trade.AccountName = "Exile#1234";
         });
         await service.FlushAsync();
 
@@ -46,6 +47,7 @@ public sealed class SettingsTests
         Assert.AreEqual("Rise of the Abyssal", reloaded.Current.Poe2.League);
         Assert.AreEqual(2.5m, reloaded.Current.Trade.MinimumTradeValue);
         Assert.AreEqual("0123456789abcdef0123456789abcdef", reloaded.Current.Trade.SessionId);
+        Assert.AreEqual("Exile#1234", reloaded.Current.Trade.AccountName);
         Assert.AreEqual(AppSettings.CurrentSchemaVersion, reloaded.Current.SchemaVersion);
     }
 
@@ -295,9 +297,13 @@ public sealed class PriceCheckServiceTests
         public int Searches;
         public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>Query of the latest search.</summary>
+        public JsonObject? LastQuery { get; private set; }
+
         public async Task<TradeSearchResult> SearchAsync(IGameModule game, string league, JsonObject query, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Searches);
+            LastQuery = query;
             await Gate.Task.WaitAsync(cancellationToken);
             return new TradeSearchResult("q1", 12, Enumerable.Range(0, 12).Select(i => $"id{i}").ToList());
         }
@@ -347,12 +353,19 @@ public sealed class PriceCheckServiceTests
             Task.FromResult<PriceEstimate?>(new PriceEstimate(valuationCurrency, 1, 1, 1, 1, 0, 0, EstimateConfidence.High, DateTimeOffset.UtcNow, false, "fake"));
     }
 
-    private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(string? sessionId = null)
+    private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(string? sessionId = null, TradeListingStatus? status = null)
     {
         var paths = new TempPaths();
         var settings = new SettingsService(paths, NullLogger<SettingsService>.Instance);
         await settings.LoadAsync();
-        settings.Update(s => s.Trade.SessionId = sessionId);
+        settings.Update(s =>
+        {
+            s.Trade.SessionId = sessionId;
+            if (status is { } listingStatus)
+            {
+                s.Trade.ListingStatus = listingStatus;
+            }
+        });
         var trade = new FakeTrade();
         var market = new FakeMarket();
         var rates = new CurrencyConversionService(market, TimeProvider.System, NullLogger<CurrencyConversionService>.Instance);
@@ -385,6 +398,25 @@ public sealed class PriceCheckServiceTests
             var cached = await service.RunAsync(session, CancellationToken.None);
             Assert.IsTrue(cached.FromCache);
             Assert.AreEqual(1, trade.Searches);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(TradeListingStatus.InstantBuyout, "securable")]
+    [DataRow(TradeListingStatus.InstantBuyoutAndInPerson, "available")]
+    [DataRow(TradeListingStatus.InPersonOnlineInLeague, "onlineleague")]
+    [DataRow(TradeListingStatus.InPersonOnline, "online")]
+    [DataRow(TradeListingStatus.Any, "any")]
+    public async Task SearchUsesTheListingTypeFromSettingsAsIs(TradeListingStatus status, string apiId)
+    {
+        var (service, trade, paths) = await CreateAsync(status: status);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            trade.Gate.SetResult();
+            await service.RunAsync(session, CancellationToken.None);
+
+            Assert.AreEqual(apiId, trade.LastQuery!["query"]!["status"]!["option"]!.GetValue<string>());
         }
     }
 

@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ExileLens.App.Views.TradeLoginWindow"
+        Title="Sign in with pathofexile.com"
+        Width="560" Height="760" MinWidth="420" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource AppBackgroundBrush}">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="14,10"
+            Background="{DynamicResource SurfaceAltBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" Text="Opening the pathofexile.com sign-in page…" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="Sign in as usual (password or Steam). Exile Lens keeps only the POESESSID cookie of this sign-in, on this PC, for “Travel to hideout”; it never sees your password. The window closes by itself once you are signed in." />
+      </StackPanel>
+    </Border>
+    <!-- Created with the window only: the browser engine is never loaded unless the user signs in. -->
+    <NativeWebView x:Name="LoginView" />
+  </DockPanel>
+</Window>

@@ -286,12 +286,25 @@
             <TextBox Text="{Binding NinjaBaseUrl}" Width="320" PlaceholderText="https://poe.ninja" />
           </StackPanel>
           <StackPanel Classes="row">
-            <TextBlock Classes="label" Text="POESESSID (optional)" />
+            <TextBlock Classes="label" Text="pathofexile.com account" />
+            <TextBlock Text="{Binding SessionStatus}" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="accent" Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" />
+            <Button Content="Check" Command="{Binding VerifySessionCommand}" IsVisible="{Binding HasSessionId}"
+                    ToolTip.Tip="Ask pathofexile.com whether this session is still signed in" />
+            <Button Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding HasSessionId}"
+                    ToolTip.Tip="Forget the stored POESESSID" />
+          </StackPanel>
+          <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="560" Text="{Binding SessionMessage}"
+                     IsVisible="{Binding SessionMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Classes="row">
+            <TextBlock Classes="label" Text="POESESSID (manual)" />
             <TextBox Text="{Binding SessionId, UpdateSourceTrigger=LostFocus}" Width="320" PasswordChar="•"
                      PlaceholderText="32-character session id" />
           </StackPanel>
           <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="560"
-                     Text="Enables “Travel to hideout” on Instant Buyout listings. Copy the POESESSID cookie of your pathofexile.com login; it is stored on this PC and sent only to pathofexile.com. Keep it private — anyone with it can act as your account on the site." />
+                     Text="Enables “Travel to hideout” on Instant Buyout listings. Sign in to fill in your POESESSID automatically, or paste the cookie of your pathofexile.com login; sign in again whenever the site stops accepting it. It is stored on this PC and sent only to pathofexile.com. Keep it private — anyone with it can act as your account on the site." />
         </StackPanel>
       </Border>
 

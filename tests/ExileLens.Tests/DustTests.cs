@@ -1,6 +1,5 @@
 using ExileLens.Core.Items;
 using ExileLens.Core.Rewards;
-using ExileLens.Core.Trade;
 
 namespace ExileLens.Tests;
 
@@ -77,14 +76,5 @@ public sealed class DustTests
     {
         var item = Fixture.Parse("poe1/rare-gloves.txt", GameId.Poe1);
         Assert.IsNull(Dust.Estimate(item));
-    }
-
-    [TestMethod]
-    public void OnlineOnlyNarrowsEveryListingType()
-    {
-        Assert.AreEqual(TradeListingStatus.InPersonOnline, TradeListingStatuses.OnlineOnly(TradeListingStatus.InstantBuyout));
-        Assert.AreEqual(TradeListingStatus.InPersonOnline, TradeListingStatuses.OnlineOnly(TradeListingStatus.InstantBuyoutAndInPerson));
-        Assert.AreEqual(TradeListingStatus.InPersonOnline, TradeListingStatuses.OnlineOnly(TradeListingStatus.Any));
-        Assert.AreEqual(TradeListingStatus.InPersonOnlineInLeague, TradeListingStatuses.OnlineOnly(TradeListingStatus.InPersonOnlineInLeague));
     }
 }

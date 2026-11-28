@@ -105,8 +105,12 @@ public sealed class TradeSettings
     /// <summary>
     /// POESESSID of the user's pathofexile.com login (normalized, see <see cref="TradeAccounts.NormalizeSessionId"/>).
     /// Needed only for "Travel to Hideout" on Instant Buyout listings; sent to www.pathofexile.com and nowhere else.
+    /// Set by "Sign in with pathofexile.com" in Settings, or pasted by hand.
     /// </summary>
     public string? SessionId { get; set; }
+
+    /// <summary>Account ("Name#1234") the site reported for <see cref="SessionId"/>; null until it has been checked.</summary>
+    public string? AccountName { get; set; }
 }
 
 public sealed class MapSettings

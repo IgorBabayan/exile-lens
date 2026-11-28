@@ -491,43 +491,6 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
     public bool HasListings => Listings.Count > 0;
 
-    /// <summary>Seller filter of the current check; each new check starts on "All". Switching re-runs the search at once.</summary>
-    public bool OnlineSellersOnly
-    {
-        get => _session?.OnlineSellersOnly ?? false;
-        set => SetOnlineSellersOnly(value);
-    }
-
-    /// <summary>Second half of the "All / Online" segmented toggle.</summary>
-    public bool AllSellers
-    {
-        get => !OnlineSellersOnly;
-        set => SetOnlineSellersOnly(!value);
-    }
-
-    private void SetOnlineSellersOnly(bool value)
-    {
-        if (_session is { } session && value != session.OnlineSellersOnly)
-        {
-            session.OnlineSellersOnly = value;
-            if (!session.UsesBulkPricing)
-            {
-                // Same path as an explicit refresh; a previously seen status is served from the query cache.
-                _debounce.Stop();
-                IsSearchPending = false;
-                _ = RunAsync();
-            }
-        }
-
-        // Posted, not raised inline: also re-checks a segment that was clicked while already checked (a ToggleButton
-        // un-checks itself), and a notification raised inside the binding's own write would be ignored.
-        Dispatcher.UIThread.Post(() =>
-        {
-            OnPropertyChanged(nameof(OnlineSellersOnly));
-            OnPropertyChanged(nameof(AllSellers));
-        });
-    }
-
     public void Load(PriceCheckSession session)
     {
         CancelUniqueLookup();
@@ -634,8 +597,6 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         Error = null;
         PriceNote = null;
         CanOpenTrade = !session.UsesBulkPricing;
-        OnPropertyChanged(nameof(OnlineSellersOnly));
-        OnPropertyChanged(nameof(AllSellers));
         ApplyRewards(_pricing.EstimateRewardsLocal(session, null), null);
     }
 
