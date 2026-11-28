@@ -39,6 +39,12 @@
     <Style Selector="TextBlock.mod.foulborn Run.tag">
       <Setter Property="Foreground" Value="{DynamicResource ModFoulbornBrush}" />
     </Style>
+    <Style Selector="TextBlock.mod.crucible">
+      <Setter Property="Foreground" Value="{DynamicResource ModCrucibleBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mod.crucible Run.tag">
+      <Setter Property="Foreground" Value="{DynamicResource ModCrucibleBrush}" />
+    </Style>
     <!-- Prefix/suffix colors come from the settings (App.ApplyAppearance writes the brushes; no per-row work). -->
     <Style Selector="TextBlock.mod.prefix">
       <Setter Property="Foreground" Value="{DynamicResource ModPrefixBrush}" />
@@ -200,7 +206,7 @@
                   <!-- One wrapping line: origin tag first, then the modifier, tinted like the game tooltip. -->
                   <TextBlock Classes="mod" TextWrapping="Wrap" MaxWidth="290"
                              Classes.fractured="{Binding IsFractured}" Classes.crafted="{Binding IsCrafted}"
-                             Classes.foulborn="{Binding IsFoulborn}"
+                             Classes.foulborn="{Binding IsFoulborn}" Classes.crucible="{Binding IsCrucible}"
                              Classes.prefix="{Binding IsPrefix}" Classes.suffix="{Binding IsSuffix}">
                     <Run Classes="tag" Text="{Binding KindTag}" /><Run Text="{Binding Label}" />
                   </TextBlock>
@@ -218,7 +224,7 @@
                 <CheckBox IsChecked="{Binding Enabled}" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Classes="mod tag" Text="{Binding KindTag}" Margin="8,0,0,0" VerticalAlignment="Center"
                            Classes.fractured="{Binding IsFractured}" Classes.crafted="{Binding IsCrafted}"
-                           Classes.foulborn="{Binding IsFoulborn}"
+                           Classes.foulborn="{Binding IsFoulborn}" Classes.crucible="{Binding IsCrucible}"
                            IsVisible="{Binding KindTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <ItemsControl Grid.Column="2" ItemsSource="{Binding Lines}" Margin="8,0,0,0" VerticalAlignment="Center">
                   <ItemsControl.ItemTemplate>
@@ -226,7 +232,7 @@
                       <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="mod" TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Center"
                                    Classes.fractured="{Binding IsFractured}" Classes.crafted="{Binding IsCrafted}"
-                                   Classes.foulborn="{Binding IsFoulborn}"
+                                   Classes.foulborn="{Binding IsFoulborn}" Classes.crucible="{Binding IsCrucible}"
                                    Classes.prefix="{Binding IsPrefix}" Classes.suffix="{Binding IsSuffix}"
                                    Text="{Binding Label}" />
                         <!-- Compact box so the lines read as one block (no blank gap between them). -->

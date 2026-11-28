@@ -1,0 +1,63 @@
+Item Class: Bows
+Rarity: Rare
+Apocalypse Rain
+Synthesised Spine Bow
+--------
+Bow
+Quality: +30% (augmented)
+Physical Damage: 668-1492 (augmented)
+Critical Strike Chance: 6.50%
+Attacks per Second: 2.20 (augmented)
+--------
+Requirements:
+Level: 72
+Str: 159
+Dex: 212
+Int: 100
+--------
+Sockets: W-W-W-W-W-W 
+--------
+Item Level: 87
+--------
+25% reduced Explicit Critical Modifier magnitudes (enchant)
+10% increased Explicit Physical Modifier magnitudes (enchant)
+--------
+{ Implicit Modifier — Damage, Physical, Attack }
+Adds 9(8-9) to 13(11-13) Physical Damage
+{ Implicit Modifier — Attack, Speed }
+8(7-8)% increased Attack Speed
+{ Implicit Modifier — Damage, Physical, Attack }
+22(20-22)% increased Physical Damage
+--------
+{ Prefix Modifier "Merciless" (Tier: 1) — Damage, Physical, Attack  — 25% Increased }
+179(170-179)% increased Physical Damage
+{ Prefix Modifier "Flaring" (Tier: 1) — Damage, Physical, Attack  — 25% Increased }
+Adds 47(34-47) to 84(72-84) Physical Damage
+{ Prefix Modifier "Dictator's" (Tier: 1) — Damage, Physical, Attack  — 25% Increased }
+79(75-79)% increased Physical Damage
++175(175-200) to Accuracy Rating
+{ Suffix Modifier "of Many" (Tier: 1) — Attack }
+Bow Attacks fire 2 additional Arrows
+{ Suffix Modifier "of Acclaim" (Tier: 1) — Attack, Speed }
+19(17-19)% increased Attack Speed
+{ Suffix Modifier "of the Order" (Tier: 1) — Damage }
+13(12-14)% chance to deal Double Damage
+--------
+Mirrored
+--------
+{ Allocated Crucible Passive Skill (Tier: 5) }
+Adds 11 to 26 Physical Damage
+{ Allocated Crucible Passive Skill (Tier: 3) }
+30% increased Attack Speed
+15% less Global Damage
+{ Allocated Crucible Passive Skill (Tier: 2) }
+15% increased Explicit Physical and Chaos Damage Modifier magnitudes — Unscalable Value
+{ Allocated Crucible Passive Skill (Tier: 1) }
+Rampage — Unscalable Value
+(You gain Rampage bonuses for Killing multiple Enemies in quick succession)
+{ Allocated Crucible Passive Skill (Tier: 1) }
+Trigger Level 20 Tornado when you Attack with Split Arrow or Tornado Shot
+--------
+Synthesised Item
+--------
+Has Widowhail Skin. You can reclaim this by shift-clicking this item.

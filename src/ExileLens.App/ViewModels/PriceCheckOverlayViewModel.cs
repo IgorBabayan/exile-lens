@@ -138,6 +138,7 @@ public sealed partial class FilterItemViewModel : ObservableObject
         ModifierKind.Rune => "rune: ",
         ModifierKind.Desecrated => "desecrated: ",
         ModifierKind.Mutated => "foulborn: ",
+        ModifierKind.Crucible => "crucible: ",
         _ => null,
     };
 
@@ -149,6 +150,9 @@ public sealed partial class FilterItemViewModel : ObservableObject
 
     /// <summary>Drives the in-game Foulborn (mutated) color on the modifier line.</summary>
     public bool IsFoulborn => Filter.ModifierKind == ModifierKind.Mutated;
+
+    /// <summary>Drives the in-game crucible passive color on the modifier line.</summary>
+    public bool IsCrucible => Filter.ModifierKind == ModifierKind.Crucible;
 
     /// <summary>Plain explicit prefix (advanced copy only): tinted with the prefix color from the settings.</summary>
     public bool IsPrefix => Filter.Slot == AffixSlot.Prefix && Filter.ModifierKind == ModifierKind.Explicit;
@@ -235,6 +239,8 @@ public sealed partial class FilterLineViewModel : ObservableObject
     public bool IsCrafted => Line.ModifierKind == ModifierKind.Crafted;
 
     public bool IsFoulborn => Line.ModifierKind == ModifierKind.Mutated;
+
+    public bool IsCrucible => Line.ModifierKind == ModifierKind.Crucible;
 
     public bool IsPrefix => Line.Slot == AffixSlot.Prefix && Line.ModifierKind == ModifierKind.Explicit;
 

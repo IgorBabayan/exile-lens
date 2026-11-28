@@ -714,6 +714,10 @@ public sealed class ItemTextParser : IItemParser
         {
             kind = ModifierKind.Mutated;
         }
+        else if (inner.StartsWith("Allocated Crucible", StringComparison.Ordinal))
+        {
+            kind = ModifierKind.Crucible; // "{ Allocated Crucible Passive Skill (Tier: 5) }" (PoE 1 weapon/shield passive tree)
+        }
 
         name = null;
         var q1 = inner.IndexOf('"');

@@ -22,6 +22,8 @@
     <None Include="..\..\src\ExileLens.App\Themes\ScrollBar.axaml" Link="Themes\ScrollBar.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\SettingsView.axaml" Link="Views\SettingsView.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MainWindow.axaml" Link="Views\MainWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ExileLens.App\Views\PriceCheckOverlayView.axaml" Link="Views\PriceCheckOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ExileLens.App\Themes\Tokens.axaml" Link="Themes\Tokens.axaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- Avalonia-free sidebar/settings navigation model, compiled in directly (the app itself is a WinExe with UI dependencies). -->
