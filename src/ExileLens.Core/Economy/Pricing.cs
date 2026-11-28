@@ -30,7 +30,8 @@ public sealed record MarketListing(
     string? AccountName,
     bool? SellerOnline,
     DateTimeOffset? IndexedAt,
-    string? ItemSummary);
+    string? ItemSummary,
+    string? HideoutToken = null);
 
 public sealed record PriceEstimate(
     string ValuationCurrency,

@@ -101,6 +101,12 @@ public sealed class TradeSettings
 
     /// <summary>Optional base URL of a self-hosted caching proxy for poe.ninja (recommended by poe.ninja for desktop clients).</summary>
     public string? NinjaBaseUrl { get; set; }
+
+    /// <summary>
+    /// POESESSID of the user's pathofexile.com login (normalized, see <see cref="TradeAccounts.NormalizeSessionId"/>).
+    /// Needed only for "Travel to Hideout" on Instant Buyout listings; sent to www.pathofexile.com and nowhere else.
+    /// </summary>
+    public string? SessionId { get; set; }
 }
 
 public sealed class MapSettings
