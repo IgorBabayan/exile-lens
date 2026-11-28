@@ -11,6 +11,7 @@ using ExileLens.Application.Games;
 using ExileLens.Application.Market;
 using ExileLens.Application.Platform;
 using ExileLens.Application.Settings;
+using ExileLens.Application.Storage;
 using ExileLens.Application.Updates;
 using ExileLens.Core.Items;
 using ExileLens.Core.Trade;
@@ -46,6 +47,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     private readonly IUpdateService _updates;
     private readonly ITradeDataProvider _tradeData;
     private readonly ItemIconLoader _icons;
+    private readonly TradeSessionService _tradeSession;
+    private readonly string _webViewFolder;
     private readonly IGameModule _iconGame;
     private UpdateInfo? _update;
     private bool _currencyIconsRequested;
@@ -57,13 +60,17 @@ public sealed partial class SettingsViewModel : PageViewModel
         IAutoStartService autoStart,
         IUpdateService updates,
         ITradeDataProvider tradeData,
-        ItemIconLoader icons)
+        ItemIconLoader icons,
+        TradeSessionService tradeSession,
+        IAppPaths paths)
     {
         _settings = settings;
         _autoStart = autoStart;
         _updates = updates;
         _tradeData = tradeData;
         _icons = icons;
+        _tradeSession = tradeSession;
+        _webViewFolder = Path.Combine(paths.CacheDirectory, "webview");
 
         // The currency list mirrors the PoE 1 trade site, so its art comes from the PoE 1 static data.
         _iconGame = games.Get(GameId.Poe1);
@@ -446,18 +453,112 @@ public sealed partial class SettingsViewModel : PageViewModel
         set => Set(s => s.Trade.NinjaBaseUrl = Uri.TryCreate(value, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? value.TrimEnd('/') : null);
     }
 
-    /// <summary>POESESSID for "Travel to Hideout". Accepts "POESESSID=…" too; anything that is not a valid id clears it.</summary>
+    /// <summary>POESESSID for "Travel to Hideout", pasted by hand. Accepts "POESESSID=…" too; anything that is not a valid id clears it.</summary>
     public string SessionId
     {
-        get => _settings.Current.Trade.SessionId ?? string.Empty;
+        get => _tradeSession.SessionId ?? string.Empty;
         set
         {
-            Set(s => s.Trade.SessionId = TradeAccounts.NormalizeSessionId(value));
-            OnPropertyChanged(nameof(HasSessionId));
+            var before = _tradeSession.SessionId;
+            SessionMessage = null;
+            if (_tradeSession.SetManual(value) is { } id && id != before)
+            {
+                _ = VerifySessionAsync(); // fills in the account name, or tells the user the id is not signed in
+            }
+
+            RaiseSessionChanged();
         }
     }
 
-    public bool HasSessionId => _settings.Current.Trade.SessionId is not null;
+    public bool HasSessionId => _tradeSession.HasSession;
+
+    public string SessionStatus => (_tradeSession.SessionId, _tradeSession.AccountName) switch
+    {
+        (null, _) => "Not signed in",
+        (_, { } account) => $"Signed in as {account}",
+        _ => "POESESSID set (not verified)",
+    };
+
+    public string SignInLabel => HasSessionId ? "Sign in again" : "Sign in with pathofexile.com";
+
+    /// <summary>Outcome of the last sign-in or session check; null when there is nothing to report.</summary>
+    [ObservableProperty]
+    private string? _sessionMessage;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(VerifySessionCommand), nameof(SignOutCommand))]
+    private bool _isSessionBusy;
+
+    /// <summary>Opens the pathofexile.com sign-in window; a successful sign-in replaces the stored POESESSID.</summary>
+    [RelayCommand(CanExecute = nameof(CanChangeSession))]
+    private async Task SignInAsync()
+    {
+        IsSessionBusy = true;
+        SessionMessage = null;
+        try
+        {
+            var result = await Views.TradeLoginWindow.ShowAsync(_tradeSession.BeginSignIn(), _webViewFolder);
+            if (result is not null)
+            {
+                _tradeSession.Apply(result);
+                SessionMessage = "Signed in. “Travel to hideout” is ready.";
+            }
+        }
+        catch (Exception)
+        {
+            // Typically a missing web view runtime (WebView2 / WebKit): the manual field still works.
+            SessionMessage = "The sign-in window could not be opened on this system. Paste your POESESSID below instead.";
+        }
+        finally
+        {
+            IsSessionBusy = false;
+            RaiseSessionChanged();
+        }
+    }
+
+    /// <summary>Asks the site whether the stored POESESSID is still signed in.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheckSession))]
+    private async Task VerifySessionAsync()
+    {
+        IsSessionBusy = true;
+        try
+        {
+            SessionMessage = await _tradeSession.VerifyAsync(CancellationToken.None) switch
+            {
+                TradeSessionCheck.SignedIn => null,
+                TradeSessionCheck.Rejected => "pathofexile.com does not accept this POESESSID any more. Sign in again.",
+                TradeSessionCheck.Unavailable => "pathofexile.com could not be reached. Try again later.",
+                _ => null,
+            };
+        }
+        finally
+        {
+            IsSessionBusy = false;
+            RaiseSessionChanged();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCheckSession))]
+    private void SignOut()
+    {
+        _tradeSession.SignOut();
+        SessionMessage = null;
+        RaiseSessionChanged();
+    }
+
+    private bool CanChangeSession() => !IsSessionBusy;
+
+    private bool CanCheckSession() => !IsSessionBusy && HasSessionId;
+
+    private void RaiseSessionChanged()
+    {
+        OnPropertyChanged(nameof(SessionId));
+        OnPropertyChanged(nameof(HasSessionId));
+        OnPropertyChanged(nameof(SessionStatus));
+        OnPropertyChanged(nameof(SignInLabel));
+        VerifySessionCommand.NotifyCanExecuteChanged();
+        SignOutCommand.NotifyCanExecuteChanged();
+    }
 
     // ---------- Map modifier colors ----------
     public string SafeColor { get => _settings.Current.Maps.SafeColor; set => SetColor(value, (s, v) => s.Maps.SafeColor = v); }

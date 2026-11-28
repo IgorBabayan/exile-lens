@@ -15,6 +15,7 @@ that a tool's status can change, so check the current
 | Transparency & rounded corners | ✅ | Needs a compositing WM | ✅ | ✅ |
 | Exclusive fullscreen | Best-effort: use windowed or borderless fullscreen | Borderless recommended | Borderless recommended | Overlays cannot appear over native fullscreen Spaces; use windowed mode |
 | Auto-start | `HKCU\…\Run` | XDG autostart `.desktop` | XDG autostart | LaunchAgent plist |
+| pathofexile.com sign-in window | WebView2 runtime (preinstalled on Windows 11) | WPE WebKit or WebKitGTK from the distribution | Same as X11 | WKWebView (built in) |
 | Packages | Installer (Inno Setup, per-user) + portable zip | AppImage + tar.gz | AppImage + tar.gz | `.app` in DMG + zip (ad-hoc signed; right-click → Open on first launch) |
 
 ## Notes
@@ -27,5 +28,7 @@ that a tool's status can change, so check the current
   The Price Check page still works when you paste item text, and map rules are still editable.
 - **Click-outside closing.** This works when the overlay has been focused. An overlay that was never clicked cannot
   observe clicks in other windows. Enable "close when the game loses focus" or press Escape instead.
+- **Sign-in window without a web engine.** If the sign-in window cannot open (for example no WebKit package on
+  Linux), paste the `POESESSID` cookie in Settings → Trade instead; everything else works the same.
 - **Game copy shortcut on macOS.** The assumed shortcut is Command+C. If your client uses Control+C, report it in
   an issue; the key mapping lives in `MacKeyboardInputService`.

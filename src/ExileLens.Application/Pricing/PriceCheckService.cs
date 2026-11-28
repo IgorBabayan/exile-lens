@@ -20,12 +20,6 @@ public sealed class PriceCheckSession
     public required IReadOnlyList<SearchFilter> Filters { get; init; }
     public required string ValuationCurrency { get; init; }
     public bool UsesBulkPricing { get; init; }
-
-    /// <summary>
-    /// Overlay "All / Online" seller toggle for this check only. Every check starts on "All" (the listing type from
-    /// Settings as is); "Online" narrows it to sellers online right now.
-    /// </summary>
-    public bool OnlineSellersOnly { get; set; }
 }
 
 public sealed record RewardSummary(
@@ -225,7 +219,7 @@ public sealed class PriceCheckService : IPriceEstimationService
         var s = _settings.Current;
         var valuation = string.IsNullOrWhiteSpace(s.Rewards.ValuationCurrency) ? game.DefaultValuationCurrency : s.Rewards.ValuationCurrency!;
         var bulk = game.BulkPricedCategories.Contains(item.Category);
-        var options = Options(game, onlineSellersOnly: false);
+        var options = Options(game);
         var filters = bulk ? [] : _queryBuilder.CreateDefaultFilters(item, _statIndexes.GetValueOrDefault(game.Game), options);
         return new PriceCheckSession
         {
@@ -348,7 +342,7 @@ public sealed class PriceCheckService : IPriceEstimationService
         }
     }
 
-    public const string MissingSessionMessage = "Add your POESESSID in Settings → Trade to travel to hideouts.";
+    public const string MissingSessionMessage = "Sign in with pathofexile.com in Settings → Trade to travel to hideouts.";
 
     private PriceCheckResult Failed(PriceCheckSession session, CurrencyRates rates, DateTimeOffset now, string message, long started) =>
         new(PriceEstimate.Unavailable(session.ValuationCurrency, "Official trade", now), [], null,
@@ -475,16 +469,17 @@ public sealed class PriceCheckService : IPriceEstimationService
     }
 
     private TradeQueryOptions Options(PriceCheckSession session) =>
-        Options(session.Game, session.OnlineSellersOnly) with { TypeVariant = TypeVariant(session) };
+        Options(session.Game) with { TypeVariant = TypeVariant(session) };
 
-    private TradeQueryOptions Options(IGameModule game, bool onlineSellersOnly)
+    /// <summary>Search options from Settings; the listing type (Instant Buyout, In Person...) is used as is.</summary>
+    private TradeQueryOptions Options(IGameModule game)
     {
         var t = _settings.Current.Trade;
         return new TradeQueryOptions(
             game.FilterLayout,
             t.ModifierMinPercent,
             t.EnableModifiersByDefault,
-            onlineSellersOnly ? TradeListingStatuses.OnlineOnly(t.ListingStatus) : t.ListingStatus,
+            t.ListingStatus,
             TradePriceCurrencies.Find(t.PriceCurrency).ApiId(game.Game));
     }
 }

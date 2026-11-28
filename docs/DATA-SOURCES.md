@@ -11,13 +11,20 @@
 | Website | `/trade/search/{league}/{id}` | `/trade2/search/poe2/{league}/{id}` |
 | Travel to hideout (Instant Buyout) | `POST /api/trade/whisper` | `POST /api/trade2/whisper` |
 | Seller profile (browser) | `/account/view-profile/{Name-1234}` | same |
+| Account check (sign-in) | `GET /character-window/get-account-name` | same |
 
 - These endpoints back the trade website and are **not** part of GGG's documented OAuth API. Exile Lens uses them
-  read-only: one search per user action, no login, no cookies, and nothing is purchased or whispered automatically.
+  read-only: one search per user action, no cookies on searches, and nothing is purchased or whispered automatically.
 - The one exception is **Travel to hideout**, sent only when the user clicks it on an Instant Buyout listing: the
   listing's `hideout_token` is posted (`{"token":…,"continue":true}`) with the user's own `POESESSID` cookie, which is
-  optional, entered in Settings → Trade, stored locally and sent to `www.pathofexile.com` only on that request. The
-  shared HTTP client keeps no cookie jar. The game must be running and logged in to the same account.
+  optional, stored locally and sent to `www.pathofexile.com` only. The shared HTTP client keeps no cookie jar. The game
+  must be running and logged in to the same account.
+- The `POESESSID` comes from **Settings → Trade → Sign in with pathofexile.com**: a native web view (WebView2,
+  WKWebView or WebKit, loaded only when the window opens) shows the site's own sign-in page, starting without any
+  pathofexile.com cookies (InPrivate / non-persistent where the engine supports it). After each page load outside
+  `/login`, the `POESESSID` cookie is checked once with the account-check endpoint; the site sets it for visitors too,
+  so it is kept only when the site returns an account name. Exile Lens never sees the password. "Sign in again"
+  replaces the stored value, "Check" re-runs the account check, and the value can still be pasted by hand.
 - Rate limits are read from `X-Rate-Limit-Policy`, `X-Rate-Limit-Rules`, `X-Rate-Limit-{rule}` and
   `X-Rate-Limit-{rule}-State`, with one request of headroom per window. `429` responses honour `Retry-After`.
   Limits are never bypassed (no proxies, no account rotation).
