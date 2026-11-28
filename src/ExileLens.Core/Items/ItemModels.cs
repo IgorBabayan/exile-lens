@@ -73,6 +73,9 @@ public enum ItemCategory
 
     /// <summary>PoE 1 Mercenary Warrant: a single trade item priced by the mercenary's skills and their linked supports.</summary>
     MercenaryWarrant,
+
+    /// <summary>PoE 1 Sanctum Research (Forbidden Tome): a single trade item priced by its area level, not exchange currency.</summary>
+    SanctumResearch,
 }
 
 /// <summary>One modifier line as it appears on the item.</summary>
@@ -126,6 +129,9 @@ public sealed class ParsedItem
     public string? Name { get; init; }
     public required string BaseType { get; init; }
     public int? ItemLevel { get; init; }
+
+    /// <summary>"Area Level: 83" on Sanctum Research, Logbooks and Heist items; the level of the area the item opens.</summary>
+    public int? AreaLevel { get; init; }
     public int? Quality { get; init; }
     public int? GemLevel { get; init; }
 
@@ -183,6 +189,7 @@ public sealed class ParsedItem
         Name = name,
         BaseType = BaseType,
         ItemLevel = ItemLevel,
+        AreaLevel = AreaLevel,
         Quality = Quality,
         GemLevel = GemLevel,
         ImbuedSupport = ImbuedSupport,

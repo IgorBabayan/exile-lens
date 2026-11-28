@@ -39,7 +39,8 @@ public sealed class Poe1GameModule(IAppPaths paths) : IGameModule
         MapTierKey: "map_tier",
         FoulbornGroup: "misc_filters",
         SynthesisedGroup: "misc_filters",
-        ImbuedGroup: "misc_filters");
+        ImbuedGroup: "misc_filters",
+        AreaLevelGroup: "misc_filters");
 
     public string DefaultValuationCurrency => "Chaos Orb";
 
@@ -73,7 +74,7 @@ public sealed class Poe1GameModule(IAppPaths paths) : IGameModule
     {
         ItemCategory.Equipment, ItemCategory.Jewel, ItemCategory.Flask, ItemCategory.Currency, ItemCategory.Fragment, ItemCategory.Map,
         ItemCategory.Gem, ItemCategory.DivinationCard, ItemCategory.Essence, ItemCategory.Scarab, ItemCategory.Omen, ItemCategory.Relic,
-        ItemCategory.Corpse, ItemCategory.MercenaryWarrant,
+        ItemCategory.Corpse, ItemCategory.MercenaryWarrant, ItemCategory.SanctumResearch,
     }.ToFrozenSet();
 
     public RewardRuleSet RewardRules => _rewards.Value;

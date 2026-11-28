@@ -599,6 +599,50 @@ public sealed class TradeQueryTests
     }
 
     [TestMethod]
+    public void ForbiddenTomeSearchesItsTypeAreaLevelAndItemLevel()
+    {
+        var item = Fixture.Parse("poe1/forbidden-tome.txt", GameId.Poe1);
+        Assert.IsTrue(Games.Poe1.SupportedCategories.Contains(item.Category));
+        Assert.IsFalse(Games.Poe1.BulkPricedCategories.Contains(item.Category), "tomes are not on the currency exchange");
+
+        var builder = new TradeQueryBuilder();
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout);
+        var filters = builder.CreateDefaultFilters(item, Stats(), options);
+        var areaLevel = filters.Single(f => f.Kind == FilterKind.AreaLevel);
+        Assert.IsTrue(areaLevel.Enabled);
+        Assert.AreEqual(83d, areaLevel.Min);
+        var itemLevel = filters.Single(f => f.Kind == FilterKind.ItemLevel);
+        Assert.IsTrue(itemLevel.Enabled);
+        Assert.AreEqual(84d, itemLevel.Min);
+        Assert.AreEqual("Item level", itemLevel.Label);
+        Assert.IsFalse(filters.Any(f => f.Kind == FilterKind.Stat), "flavour text is not searched");
+
+        var query = builder.Build(item, filters, options)["query"]!;
+        Assert.AreEqual("Forbidden Tome", query["type"]!.GetValue<string>());
+        var misc = query["filters"]!["misc_filters"]!["filters"]!;
+        Assert.AreEqual(83d, misc["area_level"]!["min"]!.GetValue<double>());
+        Assert.AreEqual(84d, misc["ilvl"]!["min"]!.GetValue<double>());
+
+        areaLevel.Enabled = false;
+        itemLevel.Enabled = false;
+        var off = builder.Build(item, filters, options)["query"]!["filters"]?["misc_filters"]?["filters"];
+        Assert.IsNull(off?["area_level"]);
+        Assert.IsNull(off?["ilvl"]);
+    }
+
+    [TestMethod]
+    public void AreaLevelFilterNeedsALayoutGroup()
+    {
+        var item = Fixture.Parse("poe1/forbidden-tome.txt", GameId.Poe1);
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout with { AreaLevelGroup = null });
+
+        var filters = new TradeQueryBuilder().CreateDefaultFilters(item, Stats(), options);
+
+        Assert.IsFalse(filters.Any(f => f.Kind == FilterKind.AreaLevel));
+        Assert.IsTrue(filters.Any(f => f.Kind == FilterKind.ItemLevel), "item level does not depend on the area level group");
+    }
+
+    [TestMethod]
     public void HybridAffixIsOneFilterWithBothStats()
     {
         var item = Fixture.Parse("poe1/fractured-hybrid-boots-advanced.txt", GameId.Poe1);

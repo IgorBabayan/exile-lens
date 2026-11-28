@@ -106,7 +106,7 @@ public sealed class ItemTextParser : IItemParser
         var affixes = new List<ItemAffix>(8);
         var unparsed = new List<string>();
         var influences = new List<string>();
-        int? itemLevel = null, quality = null, gemLevel = null, mapTier = null, stack = null, maxStack = null, reqLevel = null;
+        int? itemLevel = null, areaLevel = null, quality = null, gemLevel = null, mapTier = null, stack = null, maxStack = null, reqLevel = null;
         string? imbuedSupport = null;
         bool corrupted = false, identified = true, mirrored = false, fractured = false, synthesised = false, advanced = false;
         var sockets = SocketInfo.None;
@@ -237,6 +237,9 @@ public sealed class ItemTextParser : IItemParser
                         case "Item Level":
                             itemLevel = LeadingInt(value);
                             break;
+                        case "Area Level":
+                            areaLevel = LeadingInt(value);
+                            break;
                         case "Quality":
                             quality = LeadingInt(value);
                             break;
@@ -347,6 +350,13 @@ public sealed class ItemTextParser : IItemParser
 
         var category = DetectCategory(itemClass, baseType, rarity);
 
+        // A Forbidden Tome's only free text is flavour (Latin lore): it is not a modifier and never searched.
+        if (category == ItemCategory.SanctumResearch && modifiers.Count > 0)
+        {
+            modifiers.Clear();
+            affixes.Clear();
+        }
+
         MercenaryInfo? mercenary = null;
         if (mercSkills is not null)
         {
@@ -377,6 +387,7 @@ public sealed class ItemTextParser : IItemParser
             Name = name,
             BaseType = StripMapTierSuffix(baseType),
             ItemLevel = itemLevel,
+            AreaLevel = areaLevel,
             Quality = quality,
             GemLevel = gemLevel,
             ImbuedSupport = imbuedSupport,
@@ -513,6 +524,12 @@ public sealed class ItemTextParser : IItemParser
         if (cls.Contains("Corpse", StringComparison.OrdinalIgnoreCase))
         {
             return ItemCategory.Corpse;
+        }
+
+        // "Sanctum Research" copies as Rarity: Currency, yet a tome is a single trade item priced by its area level.
+        if (cls.Contains("Sanctum Research", StringComparison.OrdinalIgnoreCase))
+        {
+            return ItemCategory.SanctumResearch;
         }
 
         var isStackable = cls.Contains("Currency", StringComparison.OrdinalIgnoreCase) || cls.Contains("Socketable", StringComparison.OrdinalIgnoreCase)
