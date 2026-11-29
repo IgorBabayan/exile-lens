@@ -19,6 +19,7 @@ public sealed class ItemTextParser : IItemParser
 
     /// <summary>PoE 1 synthesised items carry this prefix on the base line; the trade API only knows the plain base.</summary>
     private const string SynthesisedPrefix = "Synthesised ";
+    private const string CorruptionImplicitHeader = "Corruption Implicit";
 
     /// <summary>PoE 1 imbued gem line: "Supported by Level 1 Lifetap".</summary>
     private const string ImbuedPrefix = "Supported by Level ";
@@ -287,6 +288,7 @@ public sealed class ItemTextParser : IItemParser
             string? currentName = null;
             int? currentTier = null;
             var currentKind = ModifierKind.Explicit;
+            var currentCorruption = false;
 
             void FlushAffix()
             {
@@ -305,6 +307,7 @@ public sealed class ItemTextParser : IItemParser
                     FlushAffix();
                     advanced = true;
                     ParseAffixHeader(raw, out currentSlot, out currentName, out currentTier, out currentKind);
+                    currentCorruption = raw.Contains(CorruptionImplicitHeader, StringComparison.Ordinal);
                     currentGroup = affixes.Count + 1000;
                     currentLines = [];
                     continue;
@@ -330,7 +333,10 @@ public sealed class ItemTextParser : IItemParser
 
                 var group = currentLines is not null ? currentGroup : modifiers.Count;
                 currentLines?.Add(modifiers.Count);
-                modifiers.Add(new ItemModifier(ModifierText.StripRanges(body), pattern, values, kind, group));
+                modifiers.Add(new ItemModifier(ModifierText.StripRanges(body), pattern, values, kind, group)
+                {
+                    IsCorruption = currentCorruption && currentLines is not null,
+                });
             }
 
             FlushAffix();

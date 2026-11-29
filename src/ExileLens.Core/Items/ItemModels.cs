@@ -88,6 +88,9 @@ public sealed record ItemModifier(
 {
     /// <summary>First numeric value or null. Convenience for threshold rules.</summary>
     public double? PrimaryValue => Values.Length > 0 ? Values[0] : null;
+
+    /// <summary>Corruption implicit: labelled "{ Corruption Implicit Modifier }" in the advanced (Ctrl+Alt+C) copy only.</summary>
+    public bool IsCorruption { get; init; }
 }
 
 /// <summary>An affix (prefix/suffix/implicit/etc). A hybrid affix owns more than one <see cref="ItemModifier"/> line.</summary>

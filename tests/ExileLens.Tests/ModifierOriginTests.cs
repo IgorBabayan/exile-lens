@@ -133,6 +133,64 @@ public sealed class ModifierOriginTests
     }
 
     [TestMethod]
+    public void FoulbornModifierWithNegativeRollRangeIsParsedAsMutated()
+    {
+        var item = Fixture.Parse("poe1/foulborn-unique-ring-negative-range.txt", GameId.Poe1);
+
+        var mutated = item.Modifiers.Single(m => m.Kind == ModifierKind.Mutated);
+        Assert.AreEqual("Debuffs on you expire 7% slower", mutated.Text, "the (20--20) roll range is stripped");
+        Assert.AreEqual("Debuffs on you expire #% slower", mutated.Pattern);
+        CollectionAssert.AreEqual(new[] { 7d }, mutated.Values);
+        Assert.IsTrue(item.IsFoulborn);
+        Assert.AreEqual("Timeclasp", item.TradeName);
+    }
+
+    [TestMethod]
+    public void FoulbornSlowerModifierResolvesAsNegatedFasterStat()
+    {
+        var item = Fixture.Parse("poe1/foulborn-unique-ring-negative-range.txt", GameId.Poe1);
+        var stats = new StatIndex(
+        [
+            new TradeStat("explicit.stat_debuff_faster", "Debuffs on you expire #% faster", "explicit"),
+            new TradeStat("explicit.stat_attack_speed", "#% increased Attack Speed", "explicit"),
+        ]);
+        var builder = new TradeQueryBuilder();
+        var options = new TradeQueryOptions(Games.Poe1.FilterLayout);
+
+        var filter = builder.CreateDefaultFilters(item, stats, options).Single(f => f.StatId == "explicit.stat_debuff_faster");
+
+        Assert.AreEqual(ModifierKind.Mutated, filter.ModifierKind);
+        Assert.IsTrue(filter.Negated);
+        Assert.IsTrue(filter.Enabled, "a Foulborn modifier is searched by default");
+        Assert.AreEqual(-7d, filter.RolledValue);
+        Assert.AreEqual(-7d, filter.Min);
+    }
+
+    [TestMethod]
+    [DataRow("Debuffs on you expire #% slower", "Debuffs on you expire #% faster")]
+    [DataRow("Debuffs on you expire #% faster", "Debuffs on you expire #% slower")]
+    [DataRow("#% reduced Movement Speed", "#% increased Movement Speed")]
+    [DataRow("#% more Damage\nwhile #% less Mana", "#% less Damage\nwhile #% less Mana")]
+    public void InversionSwapsWholeWordsIncludingAtPatternEnd(string pattern, string expected)
+    {
+        var (from, to) = pattern.Contains("slower", StringComparison.Ordinal) ? ("slower", "faster")
+            : pattern.Contains("faster", StringComparison.Ordinal) ? ("faster", "slower")
+            : pattern.Contains("reduced", StringComparison.Ordinal) ? ("reduced", "increased")
+            : ("more", "less");
+
+        Assert.AreEqual(expected, StatIndex.SwapWord(pattern, from, to));
+    }
+
+    [TestMethod]
+    [DataRow("#% increased fasterness", "faster")]
+    [DataRow("#% increased lessened Damage", "less")]
+    [DataRow("#% increased Attack Speed", "reduced")]
+    public void InversionIgnoresPartialWordsAndMisses(string pattern, string from)
+    {
+        Assert.IsNull(StatIndex.SwapWord(pattern, from, "x"));
+    }
+
+    [TestMethod]
     public void GrantedSupportMatchesEitherSpellingAndIgnoresZeroWidthSpace()
     {
         var stats = new StatIndex([new TradeStat("explicit.stat_gmp", "Socketed Gems are Supported by Level # Greater Multiple Projectiles Support", "explicit")]);
