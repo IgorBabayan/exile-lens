@@ -114,6 +114,26 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         "Flails", "Rune Daggers", "Thrusting One Hand Swords",
     };
 
+    /// <summary>
+    /// Crucible passives, Foulborn (mutated) modifiers, corruption implicits and the implicits of a synthesised item
+    /// are what sets the copy apart from a plain one, so they are searched by default (uniques and the
+    /// "enable modifiers by default" setting included).
+    /// </summary>
+    internal static bool IsSignatureModifier(ParsedItem item, IReadOnlyList<ItemModifier> mods, int start, int lineCount)
+    {
+        for (var j = start; j < start + lineCount; j++)
+        {
+            var mod = mods[j];
+            if (mod.IsCorruption || mod.Kind is ModifierKind.Crucible or ModifierKind.Mutated
+                || (item.IsSynthesised && mod.Kind == ModifierKind.Implicit))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public IReadOnlyList<SearchFilter> CreateDefaultFilters(ParsedItem item, StatIndex? stats, TradeQueryOptions options)
     {
         if (item.Category == ItemCategory.MercenaryWarrant)
@@ -171,7 +191,8 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
                     Min = min,
                     ModifierKind = mod.Kind,
                     Slot = slots is not null ? slots[i] : null,
-                    Enabled = !isUnique && options.EnableModifiersByDefault && mod.Kind != ModifierKind.Enchant,
+                    Enabled = IsSignatureModifier(item, mods, i, lineCount)
+                        || (!isUnique && options.EnableModifiersByDefault && mod.Kind != ModifierKind.Enchant),
                 };
 
                 if (item.HasAdvancedAffixInfo && affixHead is not null && mod.AffixGroup == affixHeadGroup)
