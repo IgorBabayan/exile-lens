@@ -425,6 +425,15 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool AutoSearch { get => _settings.Current.Trade.AutoSearch; set => Set(s => s.Trade.AutoSearch = value); }
 
+    public decimal? AutoSearchDelaySeconds
+    {
+        get => _settings.Current.Trade.AutoSearchDelaySeconds is var v && double.IsFinite(v)
+            ? (decimal)Math.Clamp(v, 0, TradeSettings.MaxAutoSearchDelaySeconds) // a hand-edited value must not throw
+            : (decimal)TradeSettings.DefaultAutoSearchDelaySeconds;
+        set => Set(s => s.Trade.AutoSearchDelaySeconds = (double)Math.Clamp(
+            value ?? (decimal)TradeSettings.DefaultAutoSearchDelaySeconds, 0m, (decimal)TradeSettings.MaxAutoSearchDelaySeconds));
+    }
+
     public bool ShowCurrencyIcons { get => _settings.Current.Trade.ShowCurrencyIcons; set => Set(s => s.Trade.ShowCurrencyIcons = value); }
 
     public string MinimumTradeValue

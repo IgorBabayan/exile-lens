@@ -54,6 +54,12 @@ public interface IPriceEstimationService
 
     string BuildTradeUrl(PriceCheckSession session);
 
+    /// <summary>
+    /// How long an automatic first search should wait. Zero when it costs no trade request: bulk items (aggregated
+    /// market data) and searches whose result is still cached. Otherwise the configured delay. Never blocks.
+    /// </summary>
+    TimeSpan GetAutoSearchDelay(PriceCheckSession session);
+
     /// <summary>True for an unidentified unique: its copy names only the base, so the user is asked which unique it is.</summary>
     bool NeedsUniqueChoice(PriceCheckSession session);
 
@@ -273,9 +279,8 @@ public sealed class PriceCheckService : IPriceEstimationService
                     await LoadGemVariantsAsync(session.Game, cancellationToken).ConfigureAwait(false);
                 }
 
-                var options = Options(session);
-                var query = _queryBuilder.Build(session.Item, session.Filters, options);
-                var key = $"{session.Game.Game}|{session.League}|{session.ValuationCurrency}|{query.ToJsonString()}";
+                var query = _queryBuilder.Build(session.Item, session.Filters, Options(session));
+                var key = CacheKey(session, query);
                 if (_cache.TryGetValue(key, out (PriceEstimate, IReadOnlyList<MarketListing>, string?) cached))
                 {
                     (estimate, listings, tradeUrl) = cached;
@@ -303,6 +308,29 @@ public sealed class PriceCheckService : IPriceEstimationService
             return Failed(session, rates, now, "Market data is unavailable right now.", started);
         }
     }
+
+    public TimeSpan GetAutoSearchDelay(PriceCheckSession session)
+    {
+        if (session.UsesBulkPricing)
+        {
+            return TimeSpan.Zero; // aggregated market data: no trade search request
+        }
+
+        var seconds = _settings.Current.Trade.AutoSearchDelaySeconds;
+        if (!(seconds > 0)) // also NaN from a hand-edited file
+        {
+            return TimeSpan.Zero;
+        }
+
+        // A cached result is shown at once and spends nothing; checked only when a delay would otherwise apply.
+        var query = _queryBuilder.Build(session.Item, session.Filters, Options(session));
+        return _cache.TryGetValue(CacheKey(session, query), out _)
+            ? TimeSpan.Zero
+            : TimeSpan.FromSeconds(Math.Min(seconds, TradeSettings.MaxAutoSearchDelaySeconds));
+    }
+
+    private static string CacheKey(PriceCheckSession session, JsonObject query) =>
+        $"{session.Game.Game}|{session.League}|{session.ValuationCurrency}|{query.ToJsonString()}";
 
     private PriceCheckResult Failed(PriceCheckSession session, CurrencyRates rates, DateTimeOffset now, string message, long started) =>
         new(PriceEstimate.Unavailable(session.ValuationCurrency, "Official trade", now), [], null,

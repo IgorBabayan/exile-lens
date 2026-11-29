@@ -280,6 +280,11 @@
             <TextBlock Text="{Binding ModifierMinPercent, StringFormat='{}{0:0}% of rolled value'}" VerticalAlignment="Center" Classes="secondary" />
           </StackPanel>
           <ToggleSwitch IsChecked="{Binding AutoSearch}" OnContent="Search automatically when the overlay opens" OffContent="Search automatically when the overlay opens" />
+          <StackPanel Classes="row" IsEnabled="{Binding AutoSearch}">
+            <TextBlock Classes="label" Text="Wait before searching (seconds)" />
+            <NumericUpDown Value="{Binding AutoSearchDelaySeconds}" Minimum="0" Maximum="10" Increment="0.5" Width="130" FormatString="0.#"
+                           ToolTip.Tip="Saves the trade search limit: nothing is sent if you close the overlay or check another item first. Cached results show at once." />
+          </StackPanel>
           <ToggleSwitch IsChecked="{Binding EnableModifiersByDefault}" OnContent="Enable modifier filters by default" OffContent="Enable modifier filters by default" />
           <ToggleSwitch IsChecked="{Binding ShowCurrencyIcons}" OnContent="Show currency icons instead of names in prices" OffContent="Show currency icons instead of names in prices" />
           <StackPanel Classes="row">

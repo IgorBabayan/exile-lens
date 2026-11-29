@@ -97,6 +97,16 @@ public sealed class TradeSettings
     public int MaxListings { get; set; } = 20;
     public int CacheMinutes { get; set; } = 5;
     public bool AutoSearch { get; set; } = true;
+
+    /// <summary>
+    /// Seconds the overlay waits before its first automatic trade search; 0 searches at once. Closing the overlay or
+    /// checking another item during the wait sends nothing, so glancing at items does not spend the trade rate limit.
+    /// </summary>
+    public double AutoSearchDelaySeconds { get; set; } = DefaultAutoSearchDelaySeconds;
+
+    public const double DefaultAutoSearchDelaySeconds = 3;
+    public const double MaxAutoSearchDelaySeconds = 10;
+
     public decimal MinimumTradeValue { get; set; } = 1m;
     public double ModifierMinPercent { get; set; } = 90;
     public bool EnableModifiersByDefault { get; set; } = true;
