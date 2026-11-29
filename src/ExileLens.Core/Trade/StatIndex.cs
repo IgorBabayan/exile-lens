@@ -326,17 +326,13 @@ public sealed class StatIndex
             return true;
         }
 
-        // "10% reduced X" is listed as "#% increased X" with a negative value.
+        // "10% reduced X" is listed as "#% increased X" with a negative value; "expire #% slower" as "expire #% faster".
         foreach (var (from, to) in Inversions)
         {
-            if (pattern.Contains(from, StringComparison.Ordinal))
+            if (SwapWord(pattern, from, to) is { } swapped && Lookup(Key(type, swapped), preferLocal, out id))
             {
-                var swapped = pattern.Replace(from, to, StringComparison.Ordinal);
-                if (Lookup(Key(type, swapped), preferLocal, out id))
-                {
-                    stat = new ResolvedStat(id, true);
-                    return true;
-                }
+                stat = new ResolvedStat(id, true);
+                return true;
             }
         }
 
@@ -363,11 +359,50 @@ public sealed class StatIndex
 
     private static readonly (string From, string To)[] Inversions =
     [
-        (" reduced ", " increased "),
-        (" less ", " more "),
-        (" increased ", " reduced "),
-        (" more ", " less "),
+        ("reduced", "increased"),
+        ("less", "more"),
+        ("increased", "reduced"),
+        ("more", "less"),
+        ("slower", "faster"),
+        ("faster", "slower"),
     ];
+
+    /// <summary>
+    /// Replaces every whole-word <paramref name="from"/> (bounded by spaces, line breaks or the pattern's ends) with
+    /// <paramref name="to"/>; null when the word does not occur, so a miss allocates nothing. The word may end the
+    /// pattern ("Debuffs on you expire #% slower").
+    /// </summary>
+    internal static string? SwapWord(string pattern, string from, string to)
+    {
+        StringBuilder? sb = null;
+        var copied = 0;
+        var search = 0;
+        while (search <= pattern.Length - from.Length)
+        {
+            var idx = pattern.IndexOf(from, search, StringComparison.Ordinal);
+            if (idx < 0)
+            {
+                break;
+            }
+
+            var end = idx + from.Length;
+            if ((idx == 0 || pattern[idx - 1] is ' ' or '\n') && (end == pattern.Length || pattern[end] is ' ' or '\n'))
+            {
+                sb ??= new StringBuilder(pattern.Length + to.Length);
+                sb.Append(pattern, copied, idx - copied).Append(to);
+                copied = end;
+            }
+
+            search = end;
+        }
+
+        if (sb is null)
+        {
+            return null;
+        }
+
+        return sb.Append(pattern, copied, pattern.Length - copied).ToString();
+    }
 
     private bool Lookup(string key, bool preferLocal, out string id)
     {

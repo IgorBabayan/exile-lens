@@ -1,0 +1,33 @@
+Item Class: Rings
+Rarity: Unique
+Foulborn Timeclasp
+Moonstone Ring
+--------
+Requirements:
+Level: 25
+--------
+Item Level: 84
+--------
+{ Implicit Modifier — Caster, Speed }
+9(7-10)% increased Cast Speed
+--------
+{ Unique Modifier — Attack, Speed }
+10(10-15)% increased Attack Speed
+{ Unique Modifier — Caster, Speed }
+12(10-15)% increased Cast Speed
+{ Unique Modifier — Caster, Curse }
+Unaffected by Temporal Chains — Unscalable Value
+(Debuffs you are Unaffected by can still be placed on you, but will not actually apply their effect)
+{ Unique Modifier — Mana }
+7(6-12)% of Damage taken Recouped as Mana
+(Only Damage from Hits can be Recouped, over 4 seconds following the Hit)
+{ Unique Modifier — Life }
+7(6-12)% of Damage taken Recouped as Life
+(Only Damage from Hits can be Recouped, over 4 seconds following the Hit)
+{ Foulborn Unique Modifier }
+Debuffs on you expire 7(20--20)% slower
+(Effects cannot be slowed below 25% of their normal expiry rate)
+--------
+"To us mere mortals, time is slippery. 
+I'm just evening things out." 
+- Doryani, Queen's Thaumaturgist
