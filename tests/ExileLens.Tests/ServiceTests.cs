@@ -107,6 +107,61 @@ public sealed class SettingsTests
     }
 
     [TestMethod]
+    public void RightClickClosesTheOverlayByDefault()
+    {
+        var appearance = new AppearanceSettings();
+
+        Assert.IsTrue(appearance.CloseOverlayOnRightClick);
+        Assert.IsTrue(appearance.ShouldCloseOnRightClick(overTextInput: false));
+    }
+
+    [TestMethod]
+    public void RightClickOnATextInputKeepsTheOverlayOpen()
+    {
+        var appearance = new AppearanceSettings();
+
+        Assert.IsFalse(appearance.ShouldCloseOnRightClick(overTextInput: true), "text fields keep their copy/paste menu");
+    }
+
+    [TestMethod]
+    public void RightClickCloseCanBeTurnedOff()
+    {
+        var appearance = new AppearanceSettings { CloseOverlayOnRightClick = false };
+
+        Assert.IsFalse(appearance.ShouldCloseOnRightClick(overTextInput: false));
+        Assert.IsFalse(appearance.ShouldCloseOnRightClick(overTextInput: true));
+    }
+
+    [TestMethod]
+    public async Task RightClickCloseSettingRoundTrips()
+    {
+        using var paths = new TempPaths();
+        var service = new SettingsService(paths, NullLogger<SettingsService>.Instance);
+        await service.LoadAsync();
+        service.Update(s => s.Appearance.CloseOverlayOnRightClick = false);
+        await service.FlushAsync();
+
+        var reloaded = new SettingsService(paths, NullLogger<SettingsService>.Instance);
+        await reloaded.LoadAsync();
+
+        Assert.IsFalse(reloaded.Current.Appearance.CloseOverlayOnRightClick);
+    }
+
+    [TestMethod]
+    public async Task OlderSettingsWithoutRightClickCloseDefaultToOn()
+    {
+        using var paths = new TempPaths();
+        await File.WriteAllTextAsync(Path.Combine(paths.DataDirectory, "settings.json"), """
+            { "schemaVersion": 1, "appearance": { "closeOverlayOnClickOutside": false } }
+            """);
+        var service = new SettingsService(paths, NullLogger<SettingsService>.Instance);
+        await service.LoadAsync();
+
+        Assert.IsFalse(service.Current.Appearance.CloseOverlayOnClickOutside);
+        Assert.IsTrue(service.Current.Appearance.CloseOverlayOnRightClick);
+    }
+
+    [TestMethod]
     public async Task CorruptSettingsAreQuarantinedAndDefaultsLoaded()
     {
         using var paths = new TempPaths();

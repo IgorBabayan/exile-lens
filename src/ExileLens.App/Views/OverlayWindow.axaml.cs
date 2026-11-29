@@ -27,6 +27,9 @@ public sealed partial class OverlayWindow : Window
     /// <summary>Raised when the user starts dragging the overlay to a new spot.</summary>
     public event EventHandler? UserMoved;
 
+    /// <summary>Raised when a right click is released on the overlay; the argument is true over a text input.</summary>
+    public event EventHandler<bool>? RightClicked;
+
     public object? OverlayContent
     {
         get => Host.Content;
@@ -101,6 +104,32 @@ public sealed partial class OverlayWindow : Window
             UserMoved?.Invoke(this, EventArgs.Empty);
             BeginMoveDrag(e);
         }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+
+        // Act on release, not press: the overlay holds the pointer capture from the press, so neither half of the
+        // click falls through to the game window underneath once the overlay is gone.
+        if (e.InitialPressMouseButton == MouseButton.Right && !e.Handled)
+        {
+            e.Handled = true;
+            RightClicked?.Invoke(this, IsInTextInput(e.Source));
+        }
+    }
+
+    private static bool IsInTextInput(object? source)
+    {
+        for (var visual = source as Visual; visual is not null and not OverlayWindow; visual = visual.GetVisualParent())
+        {
+            if (visual is TextBox)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsDragSource(object? source)

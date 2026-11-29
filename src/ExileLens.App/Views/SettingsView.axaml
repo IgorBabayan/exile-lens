@@ -118,6 +118,7 @@
           </StackPanel>
           <ToggleSwitch IsChecked="{Binding AnimationsEnabled}" OnContent="Animations" OffContent="Animations" />
           <ToggleSwitch IsChecked="{Binding CloseOnClickOutside}" OnContent="Close the overlay when clicking elsewhere" OffContent="Close the overlay when clicking elsewhere" />
+          <ToggleSwitch IsChecked="{Binding CloseOnRightClick}" OnContent="Close the overlay with a right click" OffContent="Close the overlay with a right click" />
           <ToggleSwitch IsChecked="{Binding CloseOnGameFocusLoss}" OnContent="Close the overlay when the game loses focus" OffContent="Close the overlay when the game loses focus" />
         </StackPanel>
       </Border>
