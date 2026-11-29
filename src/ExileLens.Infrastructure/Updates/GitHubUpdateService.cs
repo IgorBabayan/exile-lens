@@ -10,16 +10,26 @@ namespace ExileLens.Infrastructure.Updates;
 
 /// <summary>
 /// Checks GitHub Releases for a newer semantic version with an asset for this OS/architecture, downloads it
-/// to the cache folder and verifies the SHA-256 published in the release's SHA256SUMS.txt. Installation is
+/// to the cache folder and verifies the SHA-256 published in the release's SHA256SUMS.txt. The checksum file must be
+/// signed (SHA256SUMS.txt.sig) with the release key whose public half is built into this assembly
+/// (see <see cref="UpdateSignature"/>); otherwise the update is offered only as a manual download. Installation is
 /// only started after explicit user confirmation (handled by the UI). User data lives outside the install
 /// folder, so settings and profiles survive updates.
 /// </summary>
 public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogger<GitHubUpdateService> logger) : IUpdateService
 {
     public const string Repository = "IgorBabayan/exile-lens";
-    private const string ChecksumAsset = "SHA256SUMS.txt";
+
+    /// <summary>AssemblyMetadata key that carries the release public key (set by CI from the UPDATE_PUBLIC_KEY variable).</summary>
+    public const string PublicKeyMetadata = "UpdatePublicKey";
+
+    /// <summary>Release public key built into this assembly; null for local builds without -p:UpdatePublicKey.</summary>
+    public static string? EmbeddedPublicKey { get; } = ReadEmbeddedPublicKey();
 
     public SemanticVersion CurrentVersion { get; } = ReadCurrentVersion();
+
+    /// <summary>Key that release checksum files must be signed with. Overridable for tests only.</summary>
+    internal string? PublicKey { get; init; } = EmbeddedPublicKey;
 
     public async Task<UpdateInfo?> CheckAsync(CancellationToken cancellationToken)
     {
@@ -34,7 +44,7 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var release = ParseRelease(doc.RootElement, out var checksumUrl);
+        var release = ParseRelease(doc.RootElement, out var checksumUrl, out var signatureUrl);
         if (release is null || release.Value.Version <= CurrentVersion)
         {
             return null;
@@ -47,21 +57,59 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
             return null;
         }
 
-        string? sha = null;
-        if (checksumUrl is not null)
+        // Without a key nothing can be trusted, so skip both downloads; the signature is fetched only next to a checksum file.
+        byte[]? sums = null;
+        byte[]? signature = null;
+        if (!string.IsNullOrWhiteSpace(PublicKey) && checksumUrl is not null)
         {
-            var sums = await http.GetStringAsync(checksumUrl, cancellationToken).ConfigureAwait(false);
-            sha = PlatformAssetMatcher.FindChecksum(sums, asset.Name);
+            sums = await GetSmallAsync(checksumUrl, UpdateSignature.MaxChecksumBytes, cancellationToken).ConfigureAwait(false);
+            if (sums is not null && signatureUrl is not null)
+            {
+                signature = await GetSmallAsync(signatureUrl, UpdateSignature.MaxSignatureBytes, cancellationToken).ConfigureAwait(false);
+            }
         }
 
-        return new UpdateInfo(version, tag, name, notes, htmlUrl, asset, sha);
+        var (sha, verification) = UpdateSignature.VerifyChecksums(sums, signature, PublicKey, asset.Name);
+        if (verification != UpdateVerification.Verified)
+        {
+            logger.LogWarning("Update {Version} cannot be installed automatically: {Verification}", version, verification);
+        }
+
+        return new UpdateInfo(version, tag, name, notes, htmlUrl, asset, sha, verification);
+    }
+
+    /// <summary>Downloads a small release file as exact bytes (what was signed); null when missing or over <paramref name="maxBytes"/>.</summary>
+    private async Task<byte[]?> GetSmallAsync(string url, int maxBytes, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > maxBytes)
+        {
+            return null;
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[Math.Min(maxBytes + 1, 8192)];
+        int n;
+        while ((n = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + n > maxBytes)
+            {
+                return null;
+            }
+
+            buffer.Write(chunk, 0, n);
+        }
+
+        return buffer.ToArray();
     }
 
     public async Task<string> DownloadAsync(UpdateInfo update, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        if (update.ExpectedSha256 is null)
+        if (!update.CanInstall)
         {
-            throw new InvalidOperationException("The release has no checksum for this package; refusing to install an unverified download.");
+            throw new InvalidOperationException(
+                $"The release could not be verified ({update.Verification}); refusing to install an unverified download.");
         }
 
         var dir = Path.Combine(paths.CacheDirectory, "updates");
@@ -127,9 +175,11 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
         Process.Start(psi)?.Dispose();
     }
 
-    internal static (SemanticVersion Version, string Tag, string Name, string Notes, string HtmlUrl, List<UpdateAsset> Assets)? ParseRelease(JsonElement root, out string? checksumUrl)
+    internal static (SemanticVersion Version, string Tag, string Name, string Notes, string HtmlUrl, List<UpdateAsset> Assets)? ParseRelease(
+        JsonElement root, out string? checksumUrl, out string? signatureUrl)
     {
         checksumUrl = null;
+        signatureUrl = null;
         if (root.TryGetProperty("draft", out var draft) && draft.GetBoolean())
         {
             return null;
@@ -149,9 +199,13 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
                 var name = a.GetProperty("name").GetString() ?? string.Empty;
                 var url = a.GetProperty("browser_download_url").GetString() ?? string.Empty;
                 var size = a.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
-                if (name == ChecksumAsset)
+                if (name == UpdateSignature.ChecksumAsset)
                 {
                     checksumUrl = url;
+                }
+                else if (name == UpdateSignature.SignatureAsset)
+                {
+                    signatureUrl = url;
                 }
                 else
                 {
@@ -165,6 +219,19 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
             root.TryGetProperty("body", out var b) ? b.GetString() ?? string.Empty : string.Empty,
             root.TryGetProperty("html_url", out var h) ? h.GetString() ?? string.Empty : string.Empty,
             assets);
+    }
+
+    private static string? ReadEmbeddedPublicKey()
+    {
+        foreach (var meta in typeof(GitHubUpdateService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+        {
+            if (meta.Key == PublicKeyMetadata && !string.IsNullOrWhiteSpace(meta.Value))
+            {
+                return meta.Value.Trim();
+            }
+        }
+
+        return null;
     }
 
     private static SemanticVersion ReadCurrentVersion()

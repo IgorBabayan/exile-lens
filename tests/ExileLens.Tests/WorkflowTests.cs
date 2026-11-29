@@ -61,6 +61,48 @@ public sealed partial class WorkflowTests
     }
 
     [TestMethod]
+    public void ReleaseChecksSigningKeyBeforeAnythingIsBuilt()
+    {
+        var release = Release.Value;
+        var version = release.Job("version").Body;
+        StringAssert.Contains(version, "${{ secrets.UPDATE_SIGNING_KEY }}");
+        StringAssert.Contains(version, "${{ vars.UPDATE_PUBLIC_KEY }}");
+        StringAssert.Contains(version, "openssl dgst -sha256 -verify");
+        Assert.IsTrue(release.DependsOn("publish", "version"), "packages are built only after the key check");
+        Assert.IsTrue(release.DependsOn("test", "version"));
+    }
+
+    [TestMethod]
+    public void ReleaseBuildsInUpdatePublicKey()
+    {
+        var publish = Release.Value.Job("publish").Body;
+        StringAssert.Contains(publish, "UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}");
+        StringAssert.Contains(publish, "-p:UpdatePublicKey=\"$UPDATE_PUBLIC_KEY\"");
+    }
+
+    [TestMethod]
+    public void ReleaseSignsChecksumsBeforePublishing()
+    {
+        var body = Release.Value.Job("release").Body;
+        var sums = body.IndexOf("sha256sum * > SHA256SUMS.txt", StringComparison.Ordinal);
+        var sign = body.IndexOf("-sign \"$keys/private.der\" -keyform DER -out dist/SHA256SUMS.txt.sig dist/SHA256SUMS.txt", StringComparison.Ordinal);
+        var verify = body.IndexOf("-verify \"$keys/public.der\" -keyform DER -signature dist/SHA256SUMS.txt.sig", StringComparison.Ordinal);
+        var publish = body.IndexOf("gh release create", StringComparison.Ordinal);
+        Assert.IsTrue(sums >= 0 && sums < sign && sign < verify && verify < publish, "checksums are signed and re-verified before the release is created");
+        StringAssert.Contains(body, "${{ secrets.UPDATE_SIGNING_KEY }}");
+        StringAssert.Contains(body, "trap 'rm -rf \"$keys\"' EXIT");
+    }
+
+    [TestMethod]
+    public void SigningKeyIsOnlyExposedToSigningJobs()
+    {
+        var release = Release.Value;
+        var withKey = release.Jobs.Values.Where(j => j.Body.Contains("secrets.UPDATE_SIGNING_KEY", StringComparison.Ordinal)).Select(j => j.Id).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "version", "release" }, withKey);
+        Assert.IsFalse(Ci.Value.Jobs.Values.Any(j => j.Body.Contains("UPDATE_SIGNING_KEY", StringComparison.Ordinal)), "CI never sees the private key");
+    }
+
+    [TestMethod]
     public void ParserReadsInlineAndBlockNeeds()
     {
         var workflow = Workflow.Parse("""

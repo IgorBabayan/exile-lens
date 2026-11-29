@@ -119,7 +119,22 @@ public readonly record struct SemanticVersion(int Major, int Minor, int Patch, s
 
 public sealed record UpdateAsset(string Name, string DownloadUrl, long Size);
 
-public sealed record UpdateInfo(SemanticVersion Version, string Tag, string Name, string ReleaseNotes, string HtmlUrl, UpdateAsset Asset, string? ExpectedSha256);
+/// <summary>
+/// A newer release for this platform. <paramref name="ExpectedSha256"/> is set only when <paramref name="Verification"/> is
+/// <see cref="UpdateVerification.Verified"/>, i.e. it comes from a checksum file signed with the release key.
+/// </summary>
+public sealed record UpdateInfo(
+    SemanticVersion Version,
+    string Tag,
+    string Name,
+    string ReleaseNotes,
+    string HtmlUrl,
+    UpdateAsset Asset,
+    string? ExpectedSha256,
+    UpdateVerification Verification)
+{
+    public bool CanInstall => Verification == UpdateVerification.Verified && ExpectedSha256 is not null;
+}
 
 public interface IUpdateService
 {
@@ -128,7 +143,10 @@ public interface IUpdateService
     /// <summary>Returns a newer release with an asset for this platform/architecture, or null.</summary>
     Task<UpdateInfo?> CheckAsync(CancellationToken cancellationToken);
 
-    /// <summary>Downloads the asset and verifies its SHA-256 against the release checksum file. Returns the local path.</summary>
+    /// <summary>
+    /// Downloads the asset and verifies its SHA-256 against the signed release checksum file. Refuses updates that are not
+    /// <see cref="UpdateVerification.Verified"/>. Returns the local path.
+    /// </summary>
     Task<string> DownloadAsync(UpdateInfo update, IProgress<double>? progress, CancellationToken cancellationToken);
 
     /// <summary>Starts the installer / reveals the package. Settings live in the user data folder and are untouched.</summary>
