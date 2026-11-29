@@ -359,10 +359,11 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         _icons = icons;
         _currencyIcons = currencyIcons;
         _time = time;
+        // One timer for both quiet periods (opening delay and filter edits): whichever comes last decides, so a filter
+        // edit during the opening wait still ends in a single search.
         _debounce = new DispatcherTimer(FilterSearchDelay, DispatcherPriority.Background, (_, _) =>
         {
-            _debounce!.Stop();
-            IsSearchPending = false;
+            StopPendingSearch();
             _ = RunAsync();
         });
     }
@@ -401,8 +402,20 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     [ObservableProperty]
     private bool _isSearchPending;
 
+    /// <summary>
+    /// The overlay just opened and its first trade search waits out the opening delay; nothing has been sent yet.
+    /// Closing the overlay or checking another item meanwhile cancels it, refresh searches at once.
+    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPricePlaceholder))]
+    private bool _isWaitingToSearch;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPricePlaceholder))]
     private bool _isLoading;
+
+    /// <summary>The price card shows its loading placeholder: a search is running or about to start.</summary>
+    public bool ShowsPricePlaceholder => IsLoading || IsWaitingToSearch;
 
     [ObservableProperty]
     private bool _hasPrice;
@@ -539,8 +552,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         MetaLine = BuildMeta(item);
         ResetIcon();
         ShowIcon(_pricing.PeekIconUrl(session));
-        _debounce.Stop();
-        IsSearchPending = false;
+        StopPendingSearch();
 
         StatFilters.Clear();
         PropertyFilters.Clear();
@@ -607,7 +619,18 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
         if (_session.UsesBulkPricing || _settings.Current.Trade.AutoSearch)
         {
-            _ = RunAsync();
+            // The main window's check is an explicit request: no opening delay there.
+            var delay = IsEmbedded ? TimeSpan.Zero : _pricing.GetAutoSearchDelay(_session);
+            if (delay > TimeSpan.Zero)
+            {
+                PriceDetail = string.Empty;
+                IsWaitingToSearch = true;
+                ScheduleSearch(delay);
+            }
+            else
+            {
+                _ = RunAsync();
+            }
         }
         else
         {
@@ -619,8 +642,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     {
         CancelUniqueLookup();
         CancelCurrencyIcons();
-        _debounce.Stop();
-        IsSearchPending = false;
+        StopPendingSearch();
         _iconCts?.Cancel();
         _iconCts?.Dispose();
         _iconCts = null;
@@ -632,9 +654,23 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     private void OnFilterChanged()
     {
         // Restart the quiet period on every edit; the search runs only once nothing has changed for FilterSearchDelay.
-        _debounce.Stop();
-        _debounce.Start();
+        ScheduleSearch(FilterSearchDelay);
         IsSearchPending = true;
+    }
+
+    private void ScheduleSearch(TimeSpan delay)
+    {
+        _debounce.Stop();
+        _debounce.Interval = delay;
+        _debounce.Start();
+    }
+
+    /// <summary>Drops a scheduled search (opening delay or filter quiet period) without sending anything.</summary>
+    private void StopPendingSearch()
+    {
+        _debounce.Stop();
+        IsSearchPending = false;
+        IsWaitingToSearch = false;
     }
 
     private async Task LookupUniquesAsync(PriceCheckSession session, CancellationToken token)
@@ -817,9 +853,8 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
             return Task.CompletedTask;
         }
 
-        // Explicit refresh wins over a pending filter search.
-        _debounce.Stop();
-        IsSearchPending = false;
+        // Explicit refresh wins over a pending search: the opening delay or a filter quiet period.
+        StopPendingSearch();
         return RunAsync();
     }
 

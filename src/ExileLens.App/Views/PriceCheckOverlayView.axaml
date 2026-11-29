@@ -168,11 +168,13 @@
     <Border Classes="card" Padding="14,12">
       <StackPanel Spacing="4">
         <TextBlock Text="Estimated market value" Classes="secondary" />
-        <StackPanel IsVisible="{Binding IsLoading}" Spacing="6" Margin="0,4,0,2">
+        <StackPanel IsVisible="{Binding ShowsPricePlaceholder}" Spacing="6" Margin="0,4,0,2">
           <Border Classes="skeleton" Width="160" Height="22" HorizontalAlignment="Left" />
           <Border Classes="skeleton" Width="230" Height="12" HorizontalAlignment="Left" />
+          <TextBlock Text="Searching the market in a moment — press refresh to search now." Classes="caption" TextWrapping="Wrap"
+                     IsVisible="{Binding IsWaitingToSearch}" />
         </StackPanel>
-        <StackPanel IsVisible="{Binding !IsLoading}" Spacing="3">
+        <StackPanel IsVisible="{Binding !ShowsPricePlaceholder}" Spacing="3">
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasPrice}">
             <TextBlock Text="{Binding PriceMain}" FontSize="24" FontWeight="SemiBold" />
             <TextBlock Text="{Binding PriceCurrency}" FontSize="15" Classes="secondary" VerticalAlignment="Bottom" Margin="0,0,0,3"

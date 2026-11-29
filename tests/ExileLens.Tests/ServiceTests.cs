@@ -439,7 +439,8 @@ public sealed class PriceCheckServiceTests
             Task.FromResult<PriceEstimate?>(new PriceEstimate(valuationCurrency, 1, 1, 1, 1, 0, 0, EstimateConfidence.High, DateTimeOffset.UtcNow, false, "fake"));
     }
 
-    private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(TradeListingStatus? status = null)
+    private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(
+        TradeListingStatus? status = null, Action<AppSettings>? configure = null)
     {
         var paths = new TempPaths();
         var settings = new SettingsService(paths, NullLogger<SettingsService>.Instance);
@@ -447,6 +448,11 @@ public sealed class PriceCheckServiceTests
         if (status is { } listingStatus)
         {
             settings.Update(s => s.Trade.ListingStatus = listingStatus);
+        }
+
+        if (configure is not null)
+        {
+            settings.Update(configure);
         }
         var trade = new FakeTrade();
         var market = new FakeMarket();
@@ -562,6 +568,56 @@ public sealed class PriceCheckServiceTests
             Assert.IsNull(service.EstimateRewardsLocal(session, null).Dust, "no dust before the unique is known");
             Assert.AreEqual(1_707_500L, service.EstimateRewardsLocal(chosen, null).Dust?.Amount, "the chosen unique shows its dust");
         }
+    }
+
+    [TestMethod]
+    public async Task AutoSearchWaitsOnlyWhenATradeRequestWouldBeSent()
+    {
+        var (service, trade, paths) = await CreateAsync();
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            Assert.AreEqual(TimeSpan.FromSeconds(TradeSettings.DefaultAutoSearchDelaySeconds), service.GetAutoSearchDelay(session),
+                "a trade search waits out the opening delay");
+            Assert.AreEqual(0, trade.Searches, "asking for the delay never searches");
+
+            trade.Gate.SetResult();
+            await service.RunAsync(session, CancellationToken.None);
+            Assert.AreEqual(TimeSpan.Zero, service.GetAutoSearchDelay(service.CreateSession(session.Item, Games.Poe2, "Test")),
+                "a cached result costs no request, so it is shown at once");
+
+            session.Filters.First(f => f.Enabled).Enabled = false;
+            Assert.AreEqual(TimeSpan.FromSeconds(TradeSettings.DefaultAutoSearchDelaySeconds), service.GetAutoSearchDelay(session),
+                "different filters are a new, uncached search");
+
+            var bulk = service.CreateSession(Fixture.Parse("poe2/exalted-orb.txt", GameId.Poe2), Games.Poe2, "Test");
+            Assert.AreEqual(TimeSpan.Zero, service.GetAutoSearchDelay(bulk), "bulk items use aggregated data, not the trade search");
+            Assert.AreEqual(1, trade.Searches);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0d, 0d)]
+    [DataRow(1.5d, 1.5d)]
+    [DataRow(60d, 10d)]
+    [DataRow(-2d, 0d)]
+    [DataRow(double.NaN, 0d)]
+    [DataRow(double.PositiveInfinity, 10d)]
+    public async Task AutoSearchDelayFollowsTheSettingWithinBounds(double configured, double expectedSeconds)
+    {
+        var (service, _, paths) = await CreateAsync(configure: s => s.Trade.AutoSearchDelaySeconds = configured);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            Assert.AreEqual(TimeSpan.FromSeconds(expectedSeconds), service.GetAutoSearchDelay(session));
+        }
+    }
+
+    [TestMethod]
+    public void AutoSearchDelayDefaultsToThreeSeconds()
+    {
+        Assert.AreEqual(3d, new AppSettings().Trade.AutoSearchDelaySeconds);
+        Assert.AreEqual(10d, TradeSettings.MaxAutoSearchDelaySeconds);
     }
 
     [TestMethod]
