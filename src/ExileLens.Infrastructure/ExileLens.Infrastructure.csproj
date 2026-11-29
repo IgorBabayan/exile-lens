@@ -8,4 +8,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ExileLens.Tests" />
   </ItemGroup>
+  <!-- Release public key for update signatures; CI passes -p:UpdatePublicKey from the UPDATE_PUBLIC_KEY variable. -->
+  <ItemGroup Condition="'$(UpdatePublicKey)' != ''">
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+  </ItemGroup>
 </Project>

@@ -58,6 +58,25 @@ jobs:
           fi
           echo "Base: $base, latest tag: ${latest:-none}, releasing: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check update signing key
+        # Fails before anything is built when the secret/variable is missing or the two halves do not match.
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ] || [ -z "$UPDATE_PUBLIC_KEY" ]; then
+            echo "::error::Set the UPDATE_SIGNING_KEY secret and the UPDATE_PUBLIC_KEY variable (Settings > Secrets and variables > Actions)." >&2
+            exit 1
+          fi
+          keys=$(mktemp -d); trap 'rm -rf "$keys"' EXIT; umask 077
+          printf '%s' "$UPDATE_SIGNING_KEY" | base64 -d > "$keys/private.der"
+          printf '%s' "$UPDATE_PUBLIC_KEY" | base64 -d > "$keys/public.der"
+          printf 'exile-lens key check' > "$keys/probe"
+          openssl dgst -sha256 -sign "$keys/private.der" -keyform DER -out "$keys/probe.sig" "$keys/probe"
+          if ! openssl dgst -sha256 -verify "$keys/public.der" -keyform DER -signature "$keys/probe.sig" "$keys/probe" >/dev/null; then
+            echo "::error::UPDATE_PUBLIC_KEY does not match UPDATE_SIGNING_KEY." >&2
+            exit 1
+          fi
 
   test:
     needs: version
@@ -87,6 +106,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       RID: ${{ matrix.rid }}
+      # Built into the app; installs accept only updates whose SHA256SUMS.txt is signed by the matching private key.
+      UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -99,7 +120,7 @@ jobs:
         shell: bash
         run: |
           dotnet publish src/ExileLens.App/ExileLens.App.csproj -c Release -r "$RID" --self-contained true \
-            -p:Version="$VERSION" -p:InformationalVersion="$VERSION" \
+            -p:Version="$VERSION" -p:InformationalVersion="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" \
             -p:PublishSingleFile=false -p:DebugType=none -o "publish/$RID"
 
       - name: Package (Windows)
@@ -147,6 +168,17 @@ jobs:
           cd dist
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: Sign checksums
+        # SHA256SUMS.txt.sig: DER ECDSA P-256 / SHA-256 signature, checked by the app before it installs an update.
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        run: |
+          keys=$(mktemp -d); trap 'rm -rf "$keys"' EXIT; umask 077
+          printf '%s' "$UPDATE_SIGNING_KEY" | base64 -d > "$keys/private.der"
+          printf '%s' "$UPDATE_PUBLIC_KEY" | base64 -d > "$keys/public.der"
+          openssl dgst -sha256 -sign "$keys/private.der" -keyform DER -out dist/SHA256SUMS.txt.sig dist/SHA256SUMS.txt
+          openssl dgst -sha256 -verify "$keys/public.der" -keyform DER -signature dist/SHA256SUMS.txt.sig dist/SHA256SUMS.txt
       - name: Create GitHub release
         run: |
           gh release create "v$VERSION" dist/* \

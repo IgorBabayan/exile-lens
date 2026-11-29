@@ -11,6 +11,7 @@ How to read this page: **verified** means compiled with warnings-as-errors and c
 | Platform: Win32 hook / SendInput, X11 grabs / XTest, Quartz event tap | Compiled (P/Invoke); needs manual testing on each OS |
 | Avalonia app: theme tokens, main window and pages, overlay window, overlays matching the reference mockups, tray | Written, not yet compiled: Avalonia packages were not available in the development sandbox. CI builds it on all three OSes |
 | CI/CD: PR validation, release on `release` branch, installers, AppImage, DMG, checksums | Written; runs on GitHub Actions |
+| Update signing: CI signs `SHA256SUMS.txt` (ECDSA P-256), the app installs only updates whose signed checksum matches ([RELEASE.md](RELEASE.md)) | Verification and download checks covered by tests; the workflow's openssl steps were run locally against .NET-generated keys |
 
 ## Known follow-ups
 

@@ -504,10 +504,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             {
                 UpdateStatus = $"Version {_update.Version} is available.";
                 ReleaseNotes = _update.ReleaseNotes;
-                CanInstall = _update.ExpectedSha256 is not null;
+                CanInstall = _update.CanInstall;
                 if (!CanInstall)
                 {
-                    UpdateStatus += " It has no published checksum, so it can only be downloaded manually from the release page.";
+                    UpdateStatus += " " + UpdateVerificationText.ManualOnly(_update.Verification);
                 }
             }
         }
