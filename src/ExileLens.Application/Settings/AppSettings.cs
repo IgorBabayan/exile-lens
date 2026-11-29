@@ -70,7 +70,17 @@ public sealed class AppearanceSettings
     public bool AnimationsEnabled { get; set; } = true;
     public OverlayPlacement OverlayPlacement { get; set; } = OverlayPlacement.NearCursor;
     public bool CloseOverlayOnClickOutside { get; set; } = true;
+
+    /// <summary>Close the overlay with a right mouse click on it (text fields keep their copy/paste menu).</summary>
+    public bool CloseOverlayOnRightClick { get; set; } = true;
+
     public bool CloseOverlayOnGameFocusLoss { get; set; }
+
+    /// <summary>
+    /// Whether a right click that ended on the overlay should close it. Right clicks on text inputs are left alone
+    /// so their copy/paste context menu keeps working. Explicit, like Escape, so it also closes a pinned overlay.
+    /// </summary>
+    public bool ShouldCloseOnRightClick(bool overTextInput) => CloseOverlayOnRightClick && !overTextInput;
 
     /// <summary>Price-check color of explicit prefixes (needs the advanced item copy). Tuned for dark surfaces.</summary>
     public string PrefixColor { get; set; } = DefaultPrefixColor;

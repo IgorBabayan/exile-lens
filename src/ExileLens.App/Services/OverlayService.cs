@@ -149,6 +149,13 @@ internal sealed class OverlayService(
         _window = new OverlayWindow();
         _window.CloseRequested += (_, _) => Close();
         _window.UserMoved += (_, _) => _userPlaced = true;
+        _window.RightClicked += (_, overTextInput) =>
+        {
+            if (settings.Current.Appearance.ShouldCloseOnRightClick(overTextInput))
+            {
+                Close();
+            }
+        };
         _window.Deactivated += (_, _) =>
         {
             if (settings.Current.Appearance.CloseOverlayOnClickOutside && _content is { IsPinned: false })

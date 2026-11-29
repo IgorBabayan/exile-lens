@@ -195,6 +195,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool CloseOnClickOutside { get => _settings.Current.Appearance.CloseOverlayOnClickOutside; set => Set(s => s.Appearance.CloseOverlayOnClickOutside = value); }
 
+    public bool CloseOnRightClick { get => _settings.Current.Appearance.CloseOverlayOnRightClick; set => Set(s => s.Appearance.CloseOverlayOnRightClick = value); }
+
     public bool CloseOnGameFocusLoss { get => _settings.Current.Appearance.CloseOverlayOnGameFocusLoss; set => Set(s => s.Appearance.CloseOverlayOnGameFocusLoss = value); }
 
     // ---------- Shortcuts (per game) ----------
