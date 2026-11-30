@@ -331,6 +331,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     private readonly CurrencyIconProvider _currencyIcons;
     private readonly TimeProvider _time;
     private readonly DispatcherTimer _debounce;
+    private readonly SearchQuietPeriod _quiet;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _iconCts;
     private CancellationTokenSource? _currencyIconCts;
@@ -340,6 +341,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     private PriceCheckSession? _session;
     private bool _historyRecorded;
     private bool _startRequested;
+    private bool _resultShown;
 
     public PriceCheckOverlayViewModel(
         IPriceEstimationService pricing,
@@ -360,11 +362,22 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         _currencyIcons = currencyIcons;
         _time = time;
         // One timer for both quiet periods (opening delay and filter edits): whichever comes last decides, so a filter
-        // edit during the opening wait still ends in a single search.
+        // edit during the opening wait still ends in a single search. User activity postpones it without touching the
+        // timer; a tick that finds it postponed re-arms for the time left.
+        _quiet = new SearchQuietPeriod(time);
         _debounce = new DispatcherTimer(FilterSearchDelay, DispatcherPriority.Background, (_, _) =>
         {
-            StopPendingSearch();
-            _ = RunAsync();
+            _debounce!.Stop();
+            if (_quiet.TryComplete(out var left))
+            {
+                StopPendingSearch();
+                _ = RunAsync();
+            }
+            else if (_quiet.IsPending)
+            {
+                _debounce.Interval = left;
+                _debounce.Start();
+            }
         });
     }
 
@@ -553,6 +566,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         ResetIcon();
         ShowIcon(_pricing.PeekIconUrl(session));
         StopPendingSearch();
+        _resultShown = false;
 
         StatFilters.Clear();
         PropertyFilters.Clear();
@@ -653,14 +667,30 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
     private void OnFilterChanged()
     {
+        // A search still running was built from the old filters: drop it so its result never lands after the edit (a
+        // shared request still completes into the cache). Until a first result is shown, keep the placeholder up.
+        if (IsLoading)
+        {
+            _cts?.Cancel();
+            IsLoading = false;
+            IsWaitingToSearch = !_resultShown;
+        }
+
         // Restart the quiet period on every edit; the search runs only once nothing has changed for FilterSearchDelay.
         ScheduleSearch(FilterSearchDelay);
         IsSearchPending = true;
     }
 
+    /// <summary>
+    /// The user is working in the overlay (pointer, wheel, keys): a scheduled search waits until they stop, so the
+    /// first search is not sent with filters they are still changing. Cheap enough to call on every pointer move.
+    /// </summary>
+    public void NotifyUserActivity() => _quiet.Postpone();
+
     private void ScheduleSearch(TimeSpan delay)
     {
         _debounce.Stop();
+        _quiet.Start(delay);
         _debounce.Interval = delay;
         _debounce.Start();
     }
@@ -669,6 +699,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     private void StopPendingSearch()
     {
         _debounce.Stop();
+        _quiet.Cancel();
         IsSearchPending = false;
         IsWaitingToSearch = false;
     }
@@ -945,6 +976,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         var game = _session!.Game;
         var useIcons = _settings.Current.Trade.ShowCurrencyIcons;
         CancelCurrencyIcons();
+        _resultShown = true;
         CanOpenTrade = !_session!.UsesBulkPricing;
         ShowIcon(result.IconUrl);
         Error = result.Error;
