@@ -24,6 +24,11 @@ public sealed class ItemTextParser : IItemParser
     /// <summary>PoE 1 imbued gem line: "Supported by Level 1 Lifetap".</summary>
     private const string ImbuedPrefix = "Supported by Level ";
 
+    /// <summary>Chronicle of Atzoatl room list headers: the open rooms, then the obstructed (closed) ones.</summary>
+    private const string OpenRoomsHeader = "Open Rooms:";
+    private const string ObstructedRoomsHeader = "Obstructed Rooms:";
+    private const string ClosedRoomsHeader = "Closed Rooms:";
+
     private static readonly string[] DescriptionPrefixes =
     [
         "Right click", "Place into", "Travel to this", "Can be used in", "Stack Size", "Shift click",
@@ -121,6 +126,9 @@ public sealed class ItemTextParser : IItemParser
         int? mercLevel = null;
         List<MercenarySkill>? mercSkills = isWarrant ? new List<MercenarySkill>(6) : null;
 
+        // Chronicle of Atzoatl: "Open Rooms:" then "Obstructed Rooms:", one room per line.
+        List<TempleRoom>? templeRooms = baseType.Equals(TempleRoom.ChronicleBaseType, StringComparison.Ordinal) ? new List<TempleRoom>(16) : null;
+
         for (var s = 1; s < sections.Count; s++)
         {
             var section = sections[s];
@@ -161,6 +169,24 @@ public sealed class ItemTextParser : IItemParser
 
             if (first.StartsWith("Note:", StringComparison.Ordinal))
             {
+                continue;
+            }
+
+            if (templeRooms is not null && TryParseRoomHeader(first, out var roomsOpen))
+            {
+                for (var i = 1; i < section.Count; i++)
+                {
+                    var line = section[i];
+                    if (TryParseRoomHeader(line, out var open))
+                    {
+                        roomsOpen = open;
+                    }
+                    else if (line[0] is not ('{' or '('))
+                    {
+                        templeRooms.Add(ParseTempleRoom(line, roomsOpen));
+                    }
+                }
+
                 continue;
             }
 
@@ -357,8 +383,8 @@ public sealed class ItemTextParser : IItemParser
 
         var category = DetectCategory(itemClass, baseType, rarity);
 
-        // A Forbidden Tome's only free text is flavour (Latin lore): it is not a modifier and never searched.
-        if (category == ItemCategory.SanctumResearch && modifiers.Count > 0)
+        // A Forbidden Tome's only free text is flavour (Latin lore), a Chronicle's is a room quote: neither is a modifier.
+        if (category is ItemCategory.SanctumResearch or ItemCategory.Temple && modifiers.Count > 0)
         {
             modifiers.Clear();
             affixes.Clear();
@@ -414,6 +440,7 @@ public sealed class ItemTextParser : IItemParser
             Affixes = affixes,
             Properties = props,
             Mercenary = mercenary,
+            TempleRooms = (IReadOnlyList<TempleRoom>?)templeRooms ?? [],
             HasAdvancedAffixInfo = advanced,
             UnparsedLines = unparsed,
         };
@@ -521,6 +548,12 @@ public sealed class ItemTextParser : IItemParser
             return ItemCategory.MercenaryWarrant;
         }
 
+        // "Misc Map Items" too, but every chronicle holds its own temple: priced by its rooms, not exchange.
+        if (baseType.Equals(TempleRoom.ChronicleBaseType, StringComparison.Ordinal))
+        {
+            return ItemCategory.Temple;
+        }
+
         if (cls.Contains("Fragment", StringComparison.OrdinalIgnoreCase) || cls.Contains("Map Items", StringComparison.OrdinalIgnoreCase)
             || cls.Contains("Pinnacle", StringComparison.OrdinalIgnoreCase) || cls.Contains("Splinter", StringComparison.OrdinalIgnoreCase))
         {
@@ -622,6 +655,24 @@ public sealed class ItemTextParser : IItemParser
         return t > 0 && line.EndsWith(')')
             ? new MercenarySupport(line[..t], LeadingInt(line[(t + TierMarker.Length)..^1]))
             : new MercenarySupport(line, null);
+    }
+
+    /// <summary>"Open Rooms:" → open; "Obstructed Rooms:" (or "Closed Rooms:") → closed; false for any other line.</summary>
+    private static bool TryParseRoomHeader(string line, out bool open)
+    {
+        open = line.Equals(OpenRoomsHeader, StringComparison.Ordinal);
+        return open || line.Equals(ObstructedRoomsHeader, StringComparison.Ordinal) || line.Equals(ClosedRoomsHeader, StringComparison.Ordinal);
+    }
+
+    private const string RoomTierMarker = " (Tier ";
+
+    /// <summary>"Doryani's Institute (Tier 3)" → ("Doryani's Institute", 3); a room without a tier keeps its text and a null tier.</summary>
+    internal static TempleRoom ParseTempleRoom(string line, bool open)
+    {
+        var t = line.LastIndexOf(RoomTierMarker, StringComparison.Ordinal);
+        return t > 0 && line.EndsWith(')')
+            ? new TempleRoom(line, line[..t], LeadingInt(line[(t + RoomTierMarker.Length)..^1]), open)
+            : new TempleRoom(line, line, null, open);
     }
 
     /// <summary>"Supported by Level 1 Lifetap" → "Lifetap"; null for any other line.</summary>

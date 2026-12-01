@@ -43,7 +43,16 @@ public sealed class StatIndex
     /// </summary>
     private readonly FrozenDictionary<string, string> _mercenary;
 
+    /// <summary>Temple room as copied ("Doryani's Institute (Tier 3)", case-insensitive) → its "Has Room: …" pseudo stat id.</summary>
+    private readonly FrozenDictionary<string, string> _templeRooms;
+
     public const string ImbuedType = "imbued";
+
+    /// <summary>Id prefix of the Chronicle of Atzoatl room stats ("Has Room: …"), searched with an open/obstructed option.</summary>
+    public const string TempleRoomPrefix = "pseudo.pseudo_temple_";
+
+    /// <summary>Text prefix of the room stats on the trade site; the rest is the room line as the game copies it.</summary>
+    private const string HasRoomPrefix = "Has Room: ";
 
     /// <summary>Id prefix of the Mercenary Warrant stats (skills and tiered supports); searched in "mercenary" stat groups.</summary>
     public const string MercenaryPrefix = "mercenary.";
@@ -58,6 +67,7 @@ public sealed class StatIndex
         var heads = new Dictionary<string, int>(StringComparer.Ordinal);
         var imbued = new Dictionary<string, ResolvedOption>(StringComparer.OrdinalIgnoreCase);
         var mercenary = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var templeRooms = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         List<(string Key, string Id, bool IsLocal)>? lineFallbacks = null;
         var count = 0;
         foreach (var s in stats)
@@ -68,6 +78,18 @@ public sealed class StatIndex
                 if (s.Type == ImbuedType)
                 {
                     imbued.TryAdd(SupportName(s.Text), new ResolvedOption(s.Id, optionId));
+                }
+
+                continue;
+            }
+
+            // Temple rooms are plain names too ("Has Room: Apex of Atzoatl"): keyed by the room line as copied.
+            if (s.Id.StartsWith(TempleRoomPrefix, StringComparison.Ordinal))
+            {
+                var room = s.Text.AsSpan().Trim();
+                if (room.StartsWith(HasRoomPrefix, StringComparison.Ordinal))
+                {
+                    templeRooms.TryAdd(room[HasRoomPrefix.Length..].Trim().ToString(), s.Id);
                 }
 
                 continue;
@@ -162,6 +184,7 @@ public sealed class StatIndex
         _multiLineHeads = heads.ToFrozenDictionary(StringComparer.Ordinal);
         _imbuedSupports = imbued.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
         _mercenary = mercenary.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        _templeRooms = templeRooms.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
         Count = count;
     }
 
@@ -174,6 +197,10 @@ public sealed class StatIndex
     /// <summary>Trade stat of a Mercenary Warrant skill, by its name (e.g. "Burning Arrow").</summary>
     public bool TryResolveMercenarySkill(string skillName, out string statId) =>
         _mercenary.TryGetValue(skillName, out statId!);
+
+    /// <summary>Trade stat of a Chronicle of Atzoatl room, by the room line as copied (e.g. "Doryani's Institute (Tier 3)").</summary>
+    public bool TryResolveTempleRoom(string roomText, out string statId) =>
+        _templeRooms.TryGetValue(roomText, out statId!);
 
     /// <summary>Trade stat of one mercenary support at exactly the given tier (bare-name match when the tier is not listed).</summary>
     public bool TryResolveMercenarySupport(string supportName, int? tier, out string statId) =>

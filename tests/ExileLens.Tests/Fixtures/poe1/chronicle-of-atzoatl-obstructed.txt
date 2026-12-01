@@ -1,0 +1,21 @@
+Item Class: Misc Map Items
+Rarity: Currency
+Chronicle of Atzoatl
+--------
+Area Level: 75
+--------
+Open Rooms:
+Apex of Atzoatl
+Locus of Corruption (Tier 3)
+Hall of Offerings (Tier 2)
+Banquet Hall
+Obstructed Rooms:
+Doryani's Institute (Tier 3)
+Strongbox Chamber (Tier 1)
+--------
+"The Architect of Corruption claimed the Vaal's power could be focused through a single altar." - Icius Perandus, Antiquities Collection, Corrupted Altar
+--------
+Right click this item to view the Temple of Atzoatl.
+Can be used in a personal Map Device to open portals to the Temple of Atzoatl in the present day.
+--------
+Corrupted

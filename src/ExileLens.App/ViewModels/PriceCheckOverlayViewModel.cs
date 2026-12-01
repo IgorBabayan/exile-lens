@@ -53,8 +53,23 @@ public sealed partial class FilterItemViewModel : ObservableObject
 
     public bool HasExtraLines => Lines.Count > 1;
 
-    /// <summary>Option stats (an imbued gem's support) and mercenary skills/supports are present-or-not: no minimum.</summary>
-    public bool HasMinBox => Filter.OptionId is null && !IsMercenary;
+    /// <summary>Option stats (an imbued gem's support), mercenary skills/supports and temple rooms are present-or-not: no minimum.</summary>
+    public bool HasMinBox => Filter.OptionId is null && !IsMercenary && !IsTempleRoom;
+
+    /// <summary>Chronicle of Atzoatl room row: grouped under "Open rooms" / "Closed rooms" with its tier numeral.</summary>
+    public bool IsTempleRoom => Filter.Kind == FilterKind.TempleRoom;
+
+    /// <summary>Obstructed (closed) temple room: dimmed; when searched it matches open or obstructed copies.</summary>
+    public bool IsClosedRoom => IsTempleRoom && Filter.BoolValue == false;
+
+    /// <summary>Heading shown above the first room of its group ("Open rooms (11)"); null for every other row.</summary>
+    public string? RoomGroupTitle { get; internal set; }
+
+    public bool HasRoomGroupTitle => RoomGroupTitle is not null;
+
+    public string? RoomTip => !IsSearchable
+        ? "Not in the trade site's data: cannot be searched"
+        : IsClosedRoom ? "Obstructed: matches temples where this room is open or obstructed" : null;
 
     private bool IsMercenary => Filter.Kind is FilterKind.MercenarySkill or FilterKind.MercenarySupport;
 
@@ -121,10 +136,10 @@ public sealed partial class FilterItemViewModel : ObservableObject
         _ => Filter.Label,
     };
 
-    public bool IsStat => Filter.Kind is FilterKind.Stat or FilterKind.MercenarySkill or FilterKind.MercenarySupport;
+    public bool IsStat => Filter.Kind is FilterKind.Stat or FilterKind.MercenarySkill or FilterKind.MercenarySupport or FilterKind.TempleRoom;
 
     public bool HasRange => Filter.Kind is not (FilterKind.Corrupted or FilterKind.Rarity or FilterKind.Name or FilterKind.Imbued
-        or FilterKind.MercenarySkill or FilterKind.MercenarySupport);
+        or FilterKind.MercenarySkill or FilterKind.MercenarySupport or FilterKind.TempleRoom);
 
     public bool HasMax => Filter.Kind is FilterKind.MapTier or FilterKind.GemLevel or FilterKind.ItemLevel;
 
@@ -502,7 +517,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
     public bool HasStatFilters => StatFilters.Count > 0;
 
-    /// <summary>Heading of the modifier list: a Mercenary Warrant lists skills and their linked supports.</summary>
+    /// <summary>Heading of the modifier list: a Mercenary Warrant lists skills and their linked supports, a Chronicle its rooms.</summary>
     [ObservableProperty]
     private string _statSectionTitle = "Item modifiers";
 
@@ -570,11 +585,24 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
         StatFilters.Clear();
         PropertyFilters.Clear();
-        StatSectionTitle = item.Category == ItemCategory.MercenaryWarrant ? "Mercenary skills" : "Item modifiers";
+        StatSectionTitle = item.Category switch
+        {
+            ItemCategory.MercenaryWarrant => "Mercenary skills",
+            ItemCategory.Temple => "Temple rooms",
+            _ => "Item modifiers",
+        };
         FilterItemViewModel? skill = null;
+        bool? roomGroup = null; // open (true) / closed (false) group of the previous room row
         foreach (var f in session.Filters)
         {
             var vm = new FilterItemViewModel(f, OnFilterChanged);
+            if (vm.IsTempleRoom && f.BoolValue is { } open && open != roomGroup)
+            {
+                // Rooms come grouped (open first): the first row of each group carries the group's heading.
+                roomGroup = open;
+                vm.RoomGroupTitle = RoomGroupTitle(item, open);
+            }
+
             if (f.Kind == FilterKind.MercenarySupport && skill is not null && f.ParentKey == skill.Filter.Key)
             {
                 skill.AddSupport(vm);
@@ -1243,6 +1271,21 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     [RelayCommand]
     private void Close() => _overlay.Close();
 
+    /// <summary>"Open rooms (11)" / "Closed rooms (2)".</summary>
+    internal static string RoomGroupTitle(ParsedItem item, bool open)
+    {
+        var count = 0;
+        foreach (var room in item.TempleRooms)
+        {
+            if (room.IsOpen == open)
+            {
+                count++;
+            }
+        }
+
+        return string.Concat(open ? "Open rooms (" : "Closed rooms (", count.ToString(System.Globalization.CultureInfo.InvariantCulture), ")");
+    }
+
     private static string BuildMeta(ParsedItem item)
     {
         if (item.Mercenary is { } merc)
@@ -1254,6 +1297,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         var parts = new List<string>(4);
         parts.Add(item.Rarity switch
         {
+            _ when item.Category == ItemCategory.Temple => "Temple of Atzoatl",
             ItemRarity.DivinationCard => "Divination card",
             ItemRarity.Unknown => item.ItemClass ?? "Item",
             _ => item.Rarity.ToString(),

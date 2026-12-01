@@ -1,0 +1,24 @@
+Item Class: Misc Map Items
+Rarity: Currency
+Chronicle of Atzoatl
+--------
+Area Level: 83
+--------
+Open Rooms:
+Lightning Workshop (Tier 1)
+Wealth of the Vaal (Tier 3)
+Corruption Chamber (Tier 1)
+Sadist's Den (Tier 3)
+Toxic Grove (Tier 3)
+Sanctum of Vitality (Tier 2)
+Court of Sealed Death (Tier 3)
+Temple Nexus (Tier 3)
+Hurricane Engine (Tier 2)
+Demolition Lab (Tier 2)
+Doryani's Institute (Tier 3)
+Apex of Atzoatl
+--------
+"The heart of Atzoatl imbued its denizens with vigour, according to the myths." - Icius Perandus, Antiquities Collection, Glowing Stone
+--------
+Right click this item to view the Temple of Atzoatl.
+Can be used in a personal Map Device to open portals to the Temple of Atzoatl in the present day.
