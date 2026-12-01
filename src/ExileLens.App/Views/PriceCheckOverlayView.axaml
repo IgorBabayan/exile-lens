@@ -80,6 +80,14 @@
     <Style Selector="TextBlock.tier.top">
       <Setter Property="Foreground" Value="{DynamicResource RarityUniqueBrush}" />
     </Style>
+    <!-- Chronicle of Atzoatl: rooms grouped under "Open rooms" / "Closed rooms"; obstructed rooms are dimmed. -->
+    <Style Selector="TextBlock.room-group">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,6,0,2" />
+    </Style>
+    <Style Selector="TextBlock.mod.closed">
+      <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="Auto,*,Auto">
@@ -292,6 +300,22 @@
               </Border>
             </DataTemplate>
           </views:FilterRowTemplateSelector.MercenarySkill>
+          <!-- Temple room: the group heading above the first room of each group, then one checkbox per room. -->
+          <views:FilterRowTemplateSelector.TempleRoom>
+            <DataTemplate x:DataType="vm:FilterItemViewModel">
+              <StackPanel>
+                <TextBlock Classes="caption room-group" Text="{Binding RoomGroupTitle}" IsVisible="{Binding HasRoomGroupTitle}" />
+                <CheckBox IsChecked="{Binding Enabled}" IsEnabled="{Binding IsSearchable}" MinHeight="26" Margin="0,1"
+                          ToolTip.Tip="{Binding RoomTip}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="mod" Classes.closed="{Binding IsClosedRoom}" Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBlock Classes="tier" Classes.top="{Binding IsTopTier}" Text="{Binding TierText}"
+                               IsVisible="{Binding TierText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </CheckBox>
+              </StackPanel>
+            </DataTemplate>
+          </views:FilterRowTemplateSelector.TempleRoom>
         </views:FilterRowTemplateSelector>
       </ItemsControl.ItemTemplate>
     </ItemsControl>

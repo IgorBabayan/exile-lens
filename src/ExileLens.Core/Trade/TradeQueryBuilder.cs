@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Nodes;
 using ExileLens.Core.Items;
 
@@ -25,8 +26,14 @@ public enum FilterKind
     /// <summary>Support linked to the mercenary skill named by <see cref="SearchFilter.ParentKey"/>; matches this tier or better.</summary>
     MercenarySupport,
 
-    /// <summary>Area level of the area the item opens (Sanctum Research); searched as this level or higher.</summary>
+    /// <summary>Area level of the area the item opens (Sanctum Research, Chronicle of Atzoatl); searched as this level or higher.</summary>
     AreaLevel,
+
+    /// <summary>
+    /// Chronicle of Atzoatl room ("Has Room: …" pseudo stat). <see cref="SearchFilter.BoolValue"/> is true for an open room
+    /// (searched as open only), false for an obstructed one (searched as open or obstructed).
+    /// </summary>
+    TempleRoom,
 }
 
 /// <summary>A trade item that shares its base type with others and is told apart by a discriminator (transfigured gems).</summary>
@@ -59,7 +66,7 @@ public sealed class SearchFilter
     /// <summary>Key of the filter this one belongs to (a mercenary support's skill).</summary>
     public string? ParentKey { get; init; }
 
-    /// <summary>Mercenary support tier as copied ("(Tier: 2)"); the search accepts this tier or better.</summary>
+    /// <summary>Mercenary support tier as copied ("(Tier: 2)"), or a temple room's tier; the search accepts this tier or better.</summary>
     public int? Tier { get; init; }
 
     private List<SearchFilter>? _extra;
@@ -105,6 +112,23 @@ public sealed record TradeQueryOptions(
 
 public sealed class TradeQueryBuilder : ITradeQueryBuilder
 {
+    /// <summary>Option value of an open room in the trade site's "Has Room" stats (obstructed is 2).</summary>
+    internal const string OpenRoomOption = "1";
+
+    /// <summary>
+    /// Rooms that set a chronicle's price (the boss room and the tier 3 rooms with unique crafting devices or big loot):
+    /// searched by default when open. Every other room is listed for the user to add.
+    /// </summary>
+    private static readonly FrozenSet<string> ValuableTempleRooms = new[]
+    {
+        "Apex of Atzoatl", "Locus of Corruption (Tier 3)", "Doryani's Institute (Tier 3)", "Apex of Ascension (Tier 3)",
+        "Wealth of the Vaal (Tier 3)", "Atlas of Worlds (Tier 3)", "Cradle of Creation (Tier 3)",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A temple's area level is searched from the start of its band, so near-identical temples (e.g. 81 vs 83) are compared.
+    /// </summary>
+    private static readonly int[] TempleAreaLevelBands = [84, 80, 78, 75, 73, 68];
 
     private static readonly HashSet<string> LocalPreferringClasses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -139,6 +163,11 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         if (item.Category == ItemCategory.MercenaryWarrant)
         {
             return CreateMercenaryFilters(item, stats, options);
+        }
+
+        if (item.Category == ItemCategory.Temple)
+        {
+            return CreateTempleFilters(item, stats, options);
         }
 
         var filters = new List<SearchFilter>(item.Modifiers.Count + 6);
@@ -320,6 +349,69 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         }
 
         return filters;
+    }
+
+    /// <summary>
+    /// Chronicle of Atzoatl: one row per room, open rooms first, then obstructed ones, in copy order. Rooms the trade data
+    /// does not know are listed too (no stat id, never searched). The valuable open rooms are searched by default; an
+    /// obstructed room, when ticked, matches temples where it is open or obstructed.
+    /// </summary>
+    private static List<SearchFilter> CreateTempleFilters(ParsedItem item, StatIndex? stats, TradeQueryOptions options)
+    {
+        var rooms = item.TempleRooms;
+        var filters = new List<SearchFilter>(rooms.Count + 2);
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var open = pass == 0;
+            for (var i = 0; i < rooms.Count; i++)
+            {
+                var room = rooms[i];
+                if (room.IsOpen != open)
+                {
+                    continue;
+                }
+
+                string? statId = stats is not null && stats.TryResolveTempleRoom(room.Text, out var id) ? id : null;
+                filters.Add(new SearchFilter
+                {
+                    Key = "room:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Kind = FilterKind.TempleRoom,
+                    Label = room.Name,
+                    Tier = room.Tier,
+                    StatId = statId,
+                    BoolValue = open,
+                    OptionId = open ? OpenRoomOption : null,
+                    Enabled = open && statId is not null && ValuableTempleRooms.Contains(room.Text),
+                });
+            }
+        }
+
+        if (item.AreaLevel is { } areaLevel && options.Layout.AreaLevelGroup is not null)
+        {
+            filters.Add(new SearchFilter { Key = "area_level", Kind = FilterKind.AreaLevel, Label = "Area level", Min = TempleAreaLevelBand(areaLevel), Enabled = true });
+        }
+
+        filters.Add(new SearchFilter
+        {
+            Key = "corrupted", Kind = FilterKind.Corrupted, Label = item.IsCorrupted ? "Corrupted" : "Not corrupted",
+            BoolValue = item.IsCorrupted, Enabled = item.IsCorrupted,
+        });
+
+        return filters;
+    }
+
+    /// <summary>83 → 80, 84 → 84, 70 → 68; below the lowest band the level itself.</summary>
+    internal static int TempleAreaLevelBand(int areaLevel)
+    {
+        foreach (var band in TempleAreaLevelBands)
+        {
+            if (areaLevel >= band)
+            {
+                return band;
+            }
+        }
+
+        return areaLevel;
     }
 
     /// <summary>
@@ -555,6 +647,10 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
                         }
                     }
 
+                    break;
+                case FilterKind.TempleRoom when f.StatId is not null:
+                    // Open: {"option": 1}; obstructed: no value, so open and obstructed copies both match.
+                    statFilters.Add((JsonNode)StatNode(f));
                     break;
                 case FilterKind.Imbued when layout.ImbuedGroup is { } imbuedGroup:
                     Group(imbuedGroup)["gem_imbued"] = new JsonObject { ["option"] = f.BoolValue == true ? "true" : "false" };

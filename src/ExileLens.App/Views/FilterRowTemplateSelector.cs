@@ -17,9 +17,13 @@ public sealed class FilterRowTemplateSelector : IDataTemplate
     /// <summary>Mercenary Warrant skill with its linked supports listed under it (grouped like the in-game Mercenary panel).</summary>
     public IDataTemplate? MercenarySkill { get; set; }
 
+    /// <summary>Chronicle of Atzoatl room, under its "Open rooms" / "Closed rooms" heading, with the room's tier numeral.</summary>
+    public IDataTemplate? TempleRoom { get; set; }
+
     public Control? Build(object? param) => (param switch
     {
         FilterItemViewModel { IsMercenarySkill: true } => MercenarySkill ?? SingleLine,
+        FilterItemViewModel { IsTempleRoom: true } => TempleRoom ?? SingleLine,
         FilterItemViewModel { HasExtraLines: true } => MultiLine,
         _ => SingleLine,
     })?.Build(param);

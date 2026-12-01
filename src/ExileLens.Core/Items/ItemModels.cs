@@ -76,6 +76,12 @@ public enum ItemCategory
 
     /// <summary>PoE 1 Sanctum Research (Forbidden Tome): a single trade item priced by its area level, not exchange currency.</summary>
     SanctumResearch,
+
+    /// <summary>
+    /// PoE 1 Chronicle of Atzoatl (itemised Temple of Atzoatl): copies as a misc map item, yet every temple has its own
+    /// rooms, so it is a single trade item priced by its open (and obstructed) rooms and its area level.
+    /// </summary>
+    Temple,
 }
 
 /// <summary>One modifier line as it appears on the item.</summary>
@@ -112,6 +118,16 @@ public sealed record MercenaryInfo(string? Name, string? Build, int? Level, IRea
 
     /// <summary>The build's entry in the trade item list: "Mercenary Warrant (Infamous Flamequiver)"; null without a build.</summary>
     public string? TradeItemText => Build is { } b ? string.Concat(WarrantBaseType, " (", b, ")") : null;
+}
+
+/// <summary>
+/// One room of a Chronicle of Atzoatl: "Doryani's Institute (Tier 3)" → ("Doryani's Institute", 3). Rooms without tiers
+/// ("Apex of Atzoatl", "Banquet Hall") keep a null tier. <see cref="Text"/> is the line as copied, which is also the room's
+/// name in the trade site's "Has Room: …" stats.
+/// </summary>
+public sealed record TempleRoom(string Text, string Name, int? Tier, bool IsOpen)
+{
+    public const string ChronicleBaseType = "Chronicle of Atzoatl";
 }
 
 public sealed record SocketInfo(int Count, int LargestLinkGroup, string Raw)
@@ -163,6 +179,9 @@ public sealed class ParsedItem
     /// <summary>Mercenary stored in a Mercenary Warrant; null for every other item.</summary>
     public MercenaryInfo? Mercenary { get; init; }
 
+    /// <summary>Rooms of a Chronicle of Atzoatl in copy order (open rooms first, then obstructed ones); empty for every other item.</summary>
+    public IReadOnlyList<TempleRoom> TempleRooms { get; init; } = [];
+
     /// <summary>True when the clipboard text came from the advanced (Ctrl+Alt+C) copy with affix headers.</summary>
     public bool HasAdvancedAffixInfo { get; init; }
 
@@ -212,6 +231,7 @@ public sealed class ParsedItem
         Affixes = Affixes,
         Properties = Properties,
         Mercenary = Mercenary,
+        TempleRooms = TempleRooms,
         HasAdvancedAffixInfo = HasAdvancedAffixInfo,
         UnparsedLines = UnparsedLines,
     };
