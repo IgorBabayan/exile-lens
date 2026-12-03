@@ -228,4 +228,16 @@ public sealed class SettingsNavigationTests
         Assert.IsFalse(NavigationList.RemoveChildren(items, "Unknown", children));
         CollectionAssert.AreEqual(original, items);
     }
+
+    // ---------- Static captions ----------
+
+    [TestMethod]
+    public void MarketProviderCaptionIsStaticNotBound()
+    {
+        var caption = SettingsView.Value.Descendants(Avalonia + "TextBlock")
+            .Single(t => ((string?)t.Attribute("Text"))?.Contains("MarketProvider", StringComparison.Ordinal) == true);
+
+        Assert.AreEqual("{x:Static vm:SettingsViewModel.MarketProvider}", (string?)caption.Attribute("Text"),
+            "a fixed caption needs no binding");
+    }
 }

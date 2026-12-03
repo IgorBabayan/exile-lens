@@ -165,7 +165,9 @@ public sealed class UpdateSignatureTests
 
             Assert.IsNotNull(update);
             Assert.AreEqual(UpdateVerification.Verified, update.Verification);
-            Assert.AreEqual(PackageSha, update.ExpectedSha256);
+            // A local keeps MSTEST0017 from reading the "Expected" property name as the expected argument.
+            var signedSha = update.ExpectedSha256;
+            Assert.AreEqual(PackageSha, signedSha);
             Assert.IsTrue(update.CanInstall);
         }
     }

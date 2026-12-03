@@ -234,7 +234,7 @@
           <TextBlock Text="Trade" Classes="subtitle" />
           <StackPanel Classes="row">
             <TextBlock Classes="label" Text="Market data" />
-            <TextBlock Text="{Binding MarketProvider}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" />
+            <TextBlock Text="{x:Static vm:SettingsViewModel.MarketProvider}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" />
           </StackPanel>
           <StackPanel Classes="row">
             <TextBlock Classes="label" Text="Listing type" />
