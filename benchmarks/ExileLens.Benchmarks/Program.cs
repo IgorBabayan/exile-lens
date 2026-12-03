@@ -8,7 +8,12 @@ using ExileLens.Core.Rewards;
 using ExileLens.Core.Trade;
 using ExileLens.Game.Poe2;
 
-BenchmarkSwitcher.FromAssembly(typeof(ParserBenchmarks).Assembly).Run(args);
+namespace ExileLens.Benchmarks;
+
+public static class Program
+{
+    public static void Main(string[] args) => BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+}
 
 /// <summary>Targets: parsing &lt; 5 ms, map analysis &lt; 10 ms, disenchant &lt; 5 ms (spec §10). Typical results are in microseconds.</summary>
 [MemoryDiagnoser]

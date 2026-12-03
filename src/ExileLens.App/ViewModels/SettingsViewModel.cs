@@ -102,7 +102,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string CurrentVersion { get; }
 
-    public string MarketProvider => "poe.ninja (currency & bulk items) + official trade (item listings)";
+    /// <summary>Fixed caption; the view reads it with x:Static, so no binding is created for it.</summary>
+    public const string MarketProvider = "poe.ninja (currency & bulk items) + official trade (item listings)";
 
     public string? AutoStartNote => _autoStart.IsSupported ? null : "Start with the operating system is not supported on this platform.";
 

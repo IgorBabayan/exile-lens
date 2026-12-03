@@ -103,6 +103,44 @@ public sealed partial class WorkflowTests
     }
 
     [TestMethod]
+    public void OfficialActionsUseNode24Majors()
+    {
+        // Older majors target Node.js 20, which runners force onto Node.js 24 with a deprecation warning.
+        var minimumMajor = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["checkout"] = 7,
+            ["setup-dotnet"] = 6,
+            ["cache"] = 6,
+            ["upload-artifact"] = 7,
+            ["download-artifact"] = 8,
+        };
+
+        var used = 0;
+        foreach (var file in new[] { "ci.yml", "release.yml" })
+        {
+            foreach (Match use in OfficialAction().Matches(Workflow.ReadText(file)))
+            {
+                var name = use.Groups["name"].Value;
+                Assert.IsTrue(minimumMajor.TryGetValue(name, out var min), $"{file}: add actions/{name} to the Node 24 table");
+                var major = int.Parse(use.Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture);
+                Assert.IsTrue(major >= min, $"{file}: actions/{name}@v{major} runs on Node.js 20; use v{min} or newer");
+                used++;
+            }
+        }
+
+        Assert.IsTrue(used > 0, "expected the workflows to use official actions");
+    }
+
+    [TestMethod]
+    public void WindowsPackagingInstallsInnoSetupOnlyWhenMissing()
+    {
+        var publish = Release.Value.Job("publish").Body;
+        StringAssert.Contains(publish, "if (-not (Test-Path $iscc)) { choco install innosetup");
+        Assert.IsFalse(UnguardedChoco().IsMatch(publish), "an unconditional choco install warns when the runner already has Inno Setup");
+        StringAssert.Contains(publish, "& $iscc /DAppVersion=");
+    }
+
+    [TestMethod]
     public void ParserReadsInlineAndBlockNeeds()
     {
         var workflow = Workflow.Parse("""
@@ -147,6 +185,12 @@ public sealed partial class WorkflowTests
         Assert.IsTrue(gated > 0, "expected at least one build/publish job behind the test gate");
     }
 
+    [GeneratedRegex(@"uses:\s*actions/(?<name>[A-Za-z0-9_-]+)@v(?<major>\d+)")]
+    private static partial Regex OfficialAction();
+
+    [GeneratedRegex(@"^\s*choco install", RegexOptions.Multiline)]
+    private static partial Regex UnguardedChoco();
+
     [GeneratedRegex(@"fail-fast:\s*true")]
     private static partial Regex FailFastTrue();
 
@@ -179,8 +223,10 @@ public sealed partial class WorkflowTests
         public IReadOnlyList<string> Triggers { get; }
         public IReadOnlyDictionary<string, JobInfo> Jobs { get; }
 
-        public static Workflow Load(string name) =>
-            Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Workflows", name)));
+        public static string ReadText(string name) =>
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Workflows", name));
+
+        public static Workflow Load(string name) => Parse(ReadText(name));
 
         public static Workflow Parse(string yaml)
         {

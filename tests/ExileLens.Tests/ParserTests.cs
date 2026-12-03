@@ -84,7 +84,7 @@ public sealed class ParserTests
         Assert.AreEqual(3, hybrid.Tier);
         Assert.AreEqual(2, hybrid.LineIndexes.Count);
 
-        Assert.AreEqual(ModifierKind.Rune, item.Modifiers.First().Kind);
+        Assert.AreEqual(ModifierKind.Rune, item.Modifiers[0].Kind);
         Assert.AreEqual(ModifierKind.Desecrated, item.Modifiers.Single(m => m.Pattern == "# Life Regeneration per second").Kind);
         Assert.AreEqual(2, item.Sockets.Count);
         Assert.AreEqual(12, item.Quality);
@@ -105,7 +105,7 @@ public sealed class ParserTests
         Assert.AreEqual(4, item.Sockets.LargestLinkGroup);
         Assert.IsTrue(item.Sockets.HasLinkedRgb);
         CollectionAssert.AreEquivalent(new[] { "Searing Exarch", "Eater of Worlds" }, item.Influences.ToArray());
-        Assert.AreEqual(ModifierKind.Crafted, item.Modifiers.Last().Kind);
+        Assert.AreEqual(ModifierKind.Crafted, item.Modifiers[^1].Kind);
 
         var accuracy = item.Modifiers.Single(m => m.Pattern == "# to Accuracy Rating");
         Assert.AreEqual(1240d, accuracy.PrimaryValue, "thousands separators are understood");
