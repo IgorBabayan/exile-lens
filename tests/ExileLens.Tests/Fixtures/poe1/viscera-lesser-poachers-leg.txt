@@ -1,0 +1,14 @@
+Item Class: Viscera
+Lesser Poacher's Leg
+--------
+Lower Limb
+--------
+Requirements:
+Level: 12
+--------
+Item Level: 15
+--------
+{ Implicit Modifier }
+-28(-30--20) Physical Damage taken from Hits by Animals
+--------
+Take this to the Wickerman in a town or hideout to attach it.

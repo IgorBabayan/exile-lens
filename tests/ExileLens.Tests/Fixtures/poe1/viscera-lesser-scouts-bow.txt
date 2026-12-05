@@ -1,0 +1,11 @@
+Item Class: Viscera
+Lesser Scout's Bow
+--------
+Upper Limb
+--------
+Item Level: 46
+--------
+{ Implicit Modifier }
+Damage Penetrates 4(3-4)% Fire Resistance
+--------
+Take this to the Wickerman in a town or hideout to attach it.

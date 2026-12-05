@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Soul Core of Might
+--------
+Stack Size: 10/10
+--------
+Corrupts a level 20 Skill Gem, Imbuing it with a random Strength Support effect
+--------
+Even the most erudite of architects understood
+some battles were won through strength of arms alone.
+--------
+Right click this item then left click a level 20 Skill Gem to corrupt it. The added Support effect will always be valid for the Skill Gem. Corrupted items cannot be modified again.
+Shift click to unstack.

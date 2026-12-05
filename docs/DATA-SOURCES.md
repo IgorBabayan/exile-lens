@@ -27,7 +27,16 @@
 
 - `GET /{poe1|poe2}/api/economy/exchange/current/overview?league=&type=` (documented at https://poe.ninja/docs/api).
 - Used for currency rates (disenchant valuation, listing conversion) and bulk items: currency, fragments, essences,
-  runes, omens, scarabs, divination cards.
+  runes, omens, scarabs, divination cards, tattoos, runegrafts, soul cores, Allflame Embers, Astrolabes and Expedition
+  artifacts (PoE 1), and Verisium, alloys and crests (PoE 2).
+- Each bulk item asks the overview its category or base name points to first ("Runic Astrolabe" → `Astrolabe`,
+  "Adaptive Alloy" → `Verisium`), so a routed item costs one request. An item that is not found there is looked up in
+  overviews already downloaded for the league before any other category is requested.
+- `GET /poe1/api/economy/stash/current/item/overview?league=&type=Wombgift` prices Wombgifts. poe.ninja lists each
+  wombgift per item level band (`levelRequired` 40, 68, 75, 84); a wombgift is priced from the highest band at or below
+  its item level (item level 83 → the 75 band).
+- Covens viscera ("Lesser Goatman's Horn") are not on poe.ninja: they are searched on the trade site by their tiered
+  name (`term`, as the trade site does) with their rolled implicit selected.
 - Responses are cached in memory for 10 minutes and revalidated with ETags. Data is fetched only when a price check
   needs it.
 - poe.ninja recommends that widely distributed desktop clients go through their own caching backend.

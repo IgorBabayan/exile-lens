@@ -1,0 +1,8 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Astragali
+--------
+Stack Size: 1,000/1,000
+--------
+These can be brought to Gwennen to take a chance on a rare equipment item.
+Shift click to unstack.

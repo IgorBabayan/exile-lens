@@ -1,0 +1,10 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Runic Astrolabe
+--------
+Stack Size: 4/10
+--------
+Adds an Empowered Shaped Region containing an Expedition Encounter
+--------
+Right click this item and then left click a Map on your Atlas to apply a Shaped Region.
+Shift click to unstack.

@@ -20,3 +20,5 @@ How to read this page: **verified** means compiled with warnings-as-errors and c
 - Extend the PoE 2 `map-modifiers.json` with the full waystone modifier list of the current league (PoE 1 is
   synced from poe.re). Missing modifiers are already recorded automatically as they are seen.
 - Translations: only English UI strings exist today. The Language setting is in place for later locales.
+- Covens: check against the live trade site that a viscera search by `term` returns only that tier, and that
+  poe.ninja's Wombgift `levelRequired` bands are item level floors.

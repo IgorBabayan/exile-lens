@@ -1,0 +1,11 @@
+Item Class: Viscera
+Lesser Goatman's Horn
+--------
+Head
+--------
+Item Level: 10
+--------
+{ Implicit Modifier }
+9(8-12)% increased Area of Effect
+--------
+Take this to the Wickerman in a town or hideout to attach it.
