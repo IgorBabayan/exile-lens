@@ -1,0 +1,12 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Uhtred's Crest of the Chalice
+--------
+Stack Size: 1/10
+--------
+The Order of the Chalice still exists today.
+Its priests teach engineering, mathematics,
+and science to all those who would learn.
+
+--------
+Can be used at the Verisium Anvil to transform Unique items.

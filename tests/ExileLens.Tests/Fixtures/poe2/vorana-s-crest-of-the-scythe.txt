@@ -1,0 +1,11 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Vorana's Crest of the Scythe
+--------
+Stack Size: 1/10
+--------
+The Black Scythe Mercenary Company was an
+extension of Vorana. No storied history, no
+centuries of service... and yet, legendary.
+--------
+Can be used at the Verisium Anvil to transform Unique items.

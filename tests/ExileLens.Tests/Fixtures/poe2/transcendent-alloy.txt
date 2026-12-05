@@ -1,0 +1,18 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Transcendent Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Staff:
+(39-47)% increased Cast Speed
+Gain (11-16)% of Elemental Damage as Extra Cold Damage
+Focus or Wand:
+(26-31)% increased Cast Speed
+Gain (7-11)% of Elemental Damage as Extra Cold Damage
+Martial Weapon:
+(15-20)% increased Physical Damage
++(7-10) to all Attributes
+--------
+Right click this item then left click a Rare item to apply it.

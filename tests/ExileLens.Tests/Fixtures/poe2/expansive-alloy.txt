@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Expansive Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Gloves: Remnants can be collected from (35-50)% further away
+Body Armour: (35-50)% increased Presence Area of Effect
+Helmet: (18-29)% increased Mana Cost Efficiency
+Boots: Temporary Minion Skills have +(1-2) to Limit of Minions summoned
+--------
+Right click this item then left click a Rare item to apply it.

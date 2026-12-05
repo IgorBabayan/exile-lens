@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Prismatic Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Gloves: Damage Penetrates (9-15)% Elemental Resistances
+Martial Weapon: (20-30)% increased Magnitude of Ailments you inflict
+Focus, Staff or Wand: (40-50)% increased Exposure Effect
+Sceptre: Minions have (40-49)% increased Magnitude of Damaging Ailments
+--------
+Right click this item then left click a Rare item to apply it.

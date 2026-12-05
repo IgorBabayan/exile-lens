@@ -271,10 +271,14 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         if (isGem)
         {
             // Gems always get both fields: level and quality drive the price far more than anything else on them.
-            // A missing "Level:" line means level 1; a missing "Quality:" line means 0% (searched only when enabled).
-            var gemLevel = item.GemLevel ?? 1;
+            // A gem without a "Level:" line (PoE 2 lineage supports such as "Zarokh's Refrain") has no level on the trade
+            // site either: its level field is offered at 1 but left off, or the search would match no listing.
+            // A missing "Quality:" line means 0% (searched only when enabled).
             var gemQuality = item.Quality ?? 0;
-            filters.Add(new SearchFilter { Key = "gem_level", Kind = FilterKind.GemLevel, Label = "Gem level", Min = gemLevel, Enabled = true });
+            filters.Add(new SearchFilter
+            {
+                Key = "gem_level", Kind = FilterKind.GemLevel, Label = "Gem level", Min = item.GemLevel ?? 1, Enabled = item.GemLevel is not null,
+            });
             filters.Add(new SearchFilter { Key = "quality", Kind = FilterKind.Quality, Label = "Quality", Min = gemQuality, Enabled = gemQuality > 0 });
             AddImbuedFilter(filters, item, stats, options.Layout);
         }

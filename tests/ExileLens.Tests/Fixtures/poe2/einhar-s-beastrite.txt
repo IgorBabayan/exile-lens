@@ -1,0 +1,20 @@
+Item Class: Support Gems
+Rarity: Gem
+Einhar's Beastrite
+--------
+Support, Lineage, Attack, Melee, Strike
+Category: Behead
+--------
+Requires: Level 65
+Support Requirements: +5 Str
+--------
+Supports Melee Strike skills, causing them to steal a Modifier from Rare monsters they kill for a lengthy duration, while being unable to damage enemies not on low Life. Does not modify skills used by Minions.
+--------
+Supported Skills can only Damage Low Life Enemies
+Killing Blows from Supported Strike Skills against Rare monsters grant two of their Modifiers for 300 seconds
+--------
+"You must cut the beast, like this," he told the wide-eyed
+and forgetful woman. "The juiciest parts are in the middle!"
+She nodded, and began relearning the way of the wilds.
+--------
+Place into a Skill's Support Gem socket in the Skills Panel to apply its effects to that Skill. You cannot have multiple Support Gems of the same Category socketed within one Skill.

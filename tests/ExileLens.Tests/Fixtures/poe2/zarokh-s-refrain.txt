@@ -1,0 +1,22 @@
+Item Class: Support Gems
+Rarity: Gem
+Zarokh's Refrain
+--------
+Support, Lineage, Spell, AoE
+Category: Spell Echo
+Cost Multiplier: 130%
+Cooldown Time: 5.00s
+--------
+Requires: Level 65
+Support Requirements: +5 Int
+--------
+Supports Cascadable Spells you cast yourself. Supported Spells Echo thrice, but are given a Cooldown. Cannot support skills which already have a Cooldown.
+--------
+Supported Spells Echo 3 times
+Echoes from Supported Spells have 40% increased Area of Effect
+--------
+Reliving the same day for all time, Zarokh raged against
+the moments that made up his prison. There would be
+no redemption, for he had broken his only barya.
+--------
+Place into a Skill's Support Gem socket in the Skills Panel to apply its effects to that Skill. You cannot have multiple Support Gems of the same Category socketed within one Skill.

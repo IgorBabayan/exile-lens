@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Adaptive Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Staff: Gain (42-52)% of Damage as Extra Fire Damage while you are missing Runic Ward
+Wand: Gain (21-26)% of Damage as Extra Fire Damage while you are missing Runic Ward
+Sceptre: (30-50)% Surpassing Chance to gain a Puppet Master stack whenever you use a Command Skill
+Gloves: (10-15)% increased Attack Speed while missing Runic Ward
+--------
+Right click this item then left click a Rare item to apply it.
