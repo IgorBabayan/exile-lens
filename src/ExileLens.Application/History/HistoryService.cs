@@ -49,6 +49,12 @@ public interface IHistoryService
     Task LoadAsync(CancellationToken cancellationToken = default);
     IReadOnlyList<PriceCheckHistoryEntry> PriceChecks { get; }
     IReadOnlyList<MapCheckHistoryEntry> MapChecks { get; }
+
+    /// <summary>The newest <paramref name="count"/> price checks; copies only those, not the whole history.</summary>
+    IReadOnlyList<PriceCheckHistoryEntry> RecentPriceChecks(int count);
+
+    /// <summary>The newest <paramref name="count"/> map checks; copies only those, not the whole history.</summary>
+    IReadOnlyList<MapCheckHistoryEntry> RecentMapChecks(int count);
     void Add(PriceCheckHistoryEntry entry);
     void Add(MapCheckHistoryEntry entry);
     void Clear();
@@ -98,15 +104,37 @@ public sealed class HistoryService : IHistoryService, IAsyncDisposable
         }
     }
 
+    public IReadOnlyList<PriceCheckHistoryEntry> RecentPriceChecks(int count)
+    {
+        lock (_gate)
+        {
+            return Head(_price, count);
+        }
+    }
+
+    public IReadOnlyList<MapCheckHistoryEntry> RecentMapChecks(int count)
+    {
+        lock (_gate)
+        {
+            return Head(_maps, count);
+        }
+    }
+
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         try
         {
             var doc = await AtomicFile.ReadJsonAsync(_path, AppJsonContext.Default.HistoryDocument, cancellationToken).ConfigureAwait(false);
+            var history = _settings.Current.History;
             lock (_gate)
             {
                 _price = doc?.PriceChecks ?? [];
                 _maps = doc?.MapChecks ?? [];
+
+                // A file written with a higher limit (or edited by hand) is cut to the current one instead of being kept
+                // in memory, and copied on every read, until the next check happens to trim it.
+                Trim(_price, history.MaxPriceChecks);
+                Trim(_maps, history.MaxMapChecks);
             }
         }
         catch (JsonException ex)
@@ -152,6 +180,19 @@ public sealed class HistoryService : IHistoryService, IAsyncDisposable
     public Task FlushAsync() => _saver.FlushAsync();
 
     public ValueTask DisposeAsync() => _saver.DisposeAsync();
+
+    private static T[] Head<T>(List<T> list, int count)
+    {
+        count = Math.Clamp(count, 0, list.Count);
+        if (count == 0)
+        {
+            return [];
+        }
+
+        var head = new T[count];
+        list.CopyTo(0, head, 0, count);
+        return head;
+    }
 
     private static void Trim<T>(List<T> list, int max)
     {

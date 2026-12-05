@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ExileLens.Application.Capture;
@@ -32,6 +31,13 @@ public sealed partial class OverviewViewModel : PageViewModel
     private readonly TimeProvider _time;
     private readonly DispatcherTimer _timer;
 
+    /// <summary>Recent checks shown on this page.</summary>
+    private const int RecentCount = 5;
+
+    // History and shortcut changes arrive on every check and overlay open/close while the user plays; the page is
+    // rebuilt only while it is visible, and on the next activation otherwise.
+    private bool _active;
+
     public OverviewViewModel(
         IGameDetectionService detection,
         ISettingsService settings,
@@ -56,8 +62,20 @@ public sealed partial class OverviewViewModel : PageViewModel
         Version = $"Version {updates.CurrentVersion}";
         // Status is refreshed only while this page is visible.
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => Refresh());
-        history.Changed += (_, _) => Dispatcher.UIThread.Post(RefreshHistory);
-        coordinator.RegistrationChanged += (_, _) => Dispatcher.UIThread.Post(RefreshShortcuts);
+        history.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (_active)
+            {
+                RefreshHistory();
+            }
+        });
+        coordinator.RegistrationChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (_active)
+            {
+                RefreshShortcuts();
+            }
+        });
     }
 
     public string Version { get; }
@@ -80,11 +98,11 @@ public sealed partial class OverviewViewModel : PageViewModel
     [ObservableProperty]
     private string? _platformNote;
 
-    public ObservableCollection<ShortcutRow> Shortcuts { get; } = [];
+    public BulkObservableCollection<ShortcutRow> Shortcuts { get; } = [];
 
-    public ObservableCollection<RecentRow> RecentPriceChecks { get; } = [];
+    public BulkObservableCollection<RecentRow> RecentPriceChecks { get; } = [];
 
-    public ObservableCollection<RecentRow> RecentMapChecks { get; } = [];
+    public BulkObservableCollection<RecentRow> RecentMapChecks { get; } = [];
 
     public bool HasRecentPriceChecks => RecentPriceChecks.Count > 0;
 
@@ -92,13 +110,20 @@ public sealed partial class OverviewViewModel : PageViewModel
 
     public override void OnActivated()
     {
+        _active = true;
         Refresh();
         RefreshShortcuts();
+
+        // Ages ("2 min ago") move on while the page is hidden, so history is redrawn on every activation.
         RefreshHistory();
         _timer.Start();
     }
 
-    public override void OnDeactivated() => _timer.Stop();
+    public override void OnDeactivated()
+    {
+        _active = false;
+        _timer.Stop();
+    }
 
     private void Refresh()
     {
@@ -121,31 +146,45 @@ public sealed partial class OverviewViewModel : PageViewModel
         var game = _detection.Resolve(null);
         var g = _settings.Current.For(game);
         var errors = _coordinator.RegistrationErrors;
-        Shortcuts.Clear();
+        var rows = new List<ShortcutRow>(3);
         foreach (var (action, text) in new[] { (HotkeyAction.PriceCheck, g.PriceCheckHotkey), (HotkeyAction.MapCheck, g.MapCheckHotkey), (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey) })
         {
             var chord = KeyChord.TryParse(text, out var c) ? c.ToString() : text;
-            Shortcuts.Add(new ShortcutRow(GameActionCoordinator.Describe(action), chord, errors.GetValueOrDefault(action)));
+            rows.Add(new ShortcutRow(GameActionCoordinator.Describe(action), chord, errors.GetValueOrDefault(action)));
+        }
+
+        // Unchanged rows (an overlay opened or closed) leave the list alone instead of redrawing it.
+        if (!Shortcuts.SequenceEqual(rows))
+        {
+            Shortcuts.ReplaceAll(rows);
         }
     }
 
     private void RefreshHistory()
     {
         var now = _time.GetUtcNow();
-        RecentPriceChecks.Clear();
-        foreach (var p in _history.PriceChecks.Take(5))
+
+        // Only the rows shown are copied; the full history (up to thousands of entries) is not.
+        var priceChecks = _history.RecentPriceChecks(RecentCount);
+        var priceRows = new List<RecentRow>(priceChecks.Count);
+        foreach (var p in priceChecks)
         {
             var value = p.MarketLow is { } lo && p.MarketHigh is { } hi
                 ? $"{Formatting.Range(lo, hi)} {Formatting.Plural(p.ValuationCurrency ?? string.Empty, hi)}"
                 : "No estimate";
-            RecentPriceChecks.Add(new RecentRow(p.ItemName, value, Formatting.Age(p.Timestamp, now)));
+            priceRows.Add(new RecentRow(p.ItemName, value, Formatting.Age(p.Timestamp, now)));
         }
 
-        RecentMapChecks.Clear();
-        foreach (var m in _history.MapChecks.Take(5))
+        RecentPriceChecks.ReplaceAll(priceRows);
+
+        var mapChecks = _history.RecentMapChecks(RecentCount);
+        var mapRows = new List<RecentRow>(mapChecks.Count);
+        foreach (var m in mapChecks)
         {
-            RecentMapChecks.Add(new RecentRow(m.Tier is { } t ? $"Tier {t} · {m.MapName}" : m.MapName, $"{LevelText(m.Overall)} · {m.ProfileName}", Formatting.Age(m.Timestamp, now)));
+            mapRows.Add(new RecentRow(m.Tier is { } t ? $"Tier {t} · {m.MapName}" : m.MapName, $"{LevelText(m.Overall)} · {m.ProfileName}", Formatting.Age(m.Timestamp, now)));
         }
+
+        RecentMapChecks.ReplaceAll(mapRows);
 
         OnPropertyChanged(nameof(HasRecentPriceChecks));
         OnPropertyChanged(nameof(HasRecentMapChecks));

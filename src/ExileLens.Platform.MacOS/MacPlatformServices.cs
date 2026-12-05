@@ -187,6 +187,8 @@ public sealed unsafe class MacHotkeyService : IGlobalHotkeyService
 [SupportedOSPlatform("macos")]
 public sealed class MacGameWindowService : IGameWindowService
 {
+    private static readonly string[] GameProcessNames = ["PathOfExile", "PathOfExile2", "Path of Exile", "Path of Exile 2"];
+
     private sealed record CacheEntry(int Pid, long At, GameWindowInfo? Info);
 
     private volatile CacheEntry? _cache;
@@ -225,16 +227,25 @@ public sealed class MacGameWindowService : IGameWindowService
 
     public GameWindowInfo? FindGameWindow()
     {
-        foreach (var name in (string[])["PathOfExile", "PathOfExile2", "Path of Exile", "Path of Exile 2"])
+        foreach (var name in GameProcessNames)
         {
-            foreach (var p in Process.GetProcessesByName(name))
+            var processes = Process.GetProcessesByName(name);
+            try
             {
-                using (p)
+                foreach (var p in processes)
                 {
                     if (GameWindowMatcher.Match(name, p.ProcessName) is { } g)
                     {
                         return new GameWindowInfo(g, name, p.ProcessName, default, p.Id);
                     }
+                }
+            }
+            finally
+            {
+                // Every Process holds a native handle: dispose them all, including those after an early return.
+                foreach (var p in processes)
+                {
+                    p.Dispose();
                 }
             }
         }
