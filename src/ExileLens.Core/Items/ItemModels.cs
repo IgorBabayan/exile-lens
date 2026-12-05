@@ -82,6 +82,12 @@ public enum ItemCategory
     /// rooms, so it is a single trade item priced by its open (and obstructed) rooms and its area level.
     /// </summary>
     Temple,
+
+    /// <summary>PoE 1 tattoo ("Tattoo of the Tukohama Shaman", "Journey Tattoo of the Body"): stackable, priced on the currency exchange.</summary>
+    Tattoo,
+
+    /// <summary>PoE 1 runegraft ("Runegraft of the Bound"): stackable, priced on the currency exchange.</summary>
+    Runegraft,
 }
 
 /// <summary>One modifier line as it appears on the item.</summary>

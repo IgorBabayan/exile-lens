@@ -344,9 +344,10 @@ public sealed class PoeNinjaMarketDataProvider(
         }
     }
 
-    private static IEnumerable<string> OrderedTypes(IGameModule game, ParsedItem item)
+    internal static IEnumerable<string> OrderedTypes(IGameModule game, ParsedItem item)
     {
-        // Try the most likely category first to keep requests minimal.
+        // Try the most likely category first to keep requests minimal: a tattoo or runegraft is found by its own
+        // overview in one request instead of walking every exchange category before it.
         var preferred = item.Category switch
         {
             ItemCategory.Essence => game.Game == GameId.Poe2 ? "Essences" : "Essence",
@@ -356,6 +357,8 @@ public sealed class PoeNinjaMarketDataProvider(
             ItemCategory.Rune => "Runes",
             ItemCategory.SoulCore => "SoulCores",
             ItemCategory.Omen => game.Game == GameId.Poe2 ? "Ritual" : "Omen",
+            ItemCategory.Tattoo => "Tattoo",
+            ItemCategory.Runegraft => "Runegraft",
             _ => "Currency",
         };
         yield return preferred;
