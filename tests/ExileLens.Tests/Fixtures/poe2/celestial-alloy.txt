@@ -1,0 +1,15 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Celestial Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Staff or Wand:
++(142-188) to maximum Mana
++1 to Level of all Spell Skills
+Martial Weapon:
++(327-427) to Accuracy Rating
+(5-8)% increased Attack Speed
+--------
+Right click this item then left click a Rare item to apply it.

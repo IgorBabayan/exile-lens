@@ -1,0 +1,9 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Liquid Verisium
+--------
+Stack Size: 1/20
+--------
+Immediately start a Runic Remnant Encounter with a random Runic Inscription
+--------
+Right click this item then left click a Runic Remnant to apply it.

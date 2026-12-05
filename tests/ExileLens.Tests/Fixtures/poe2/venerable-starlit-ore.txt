@@ -1,0 +1,5 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Venerable Starlit Ore
+--------
+Can be used at the Verisium Anvil to forge a new Unique item.

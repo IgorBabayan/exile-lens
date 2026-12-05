@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Cyclonic Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Body Armour: (30-15)% reduced Slowing Potency of Debuffs on You
+Boots: (15-19)% increased Skill Effect Duration
+Gloves: (20-25)% increased Duration of Damaging Ailments on Enemies
+Helmet: (35-42)% increased Archon Buff duration
+--------
+Right click this item then left click a Rare item to apply it.

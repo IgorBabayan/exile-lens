@@ -1,0 +1,11 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Olroth's Crest of the Sun
+--------
+Stack Size: 1/10
+--------
+The Knights of the Sun defined what it
+means to be a hero in a world full of
+monsters, mysteries, and darkness.
+--------
+Can be used at the Verisium Anvil to transform Unique items.

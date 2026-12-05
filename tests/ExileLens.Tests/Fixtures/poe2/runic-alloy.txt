@@ -1,0 +1,12 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Runic Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Ring: +(37-49) to maximum Runic Ward
+Amulet: (6-10)% increased maximum Runic Ward
+Belt: (15-20)% increased Runic Ward Regeneration Rate
+--------
+Right click this item then left click a Rare item to apply it.

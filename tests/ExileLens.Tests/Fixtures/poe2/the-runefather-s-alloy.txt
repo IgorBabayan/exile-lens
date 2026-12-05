@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+The Runefather's Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Mace: (60-75)% chance for Skills to retain 40% of Glory on use
+Quarterstaff: Tempest Bells are destroyed after an additional (4-5) Hits
+Spear: +(8-10) to Weapon Range
+Talisman: Lightning Damage from Hits also Contributes to Flammability and Ignite Magnitudes
+--------
+Right click this item then left click a Rare item to apply it.

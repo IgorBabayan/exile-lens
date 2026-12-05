@@ -1,0 +1,11 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Medved's Crest of the Circle
+--------
+Stack Size: 1/10
+--------
+In days of yore, the Druids of the Circle walked
+the mountains and valleys of Middengard,
+calming the lava flows and enriching the earth.
+--------
+Can be used at the Verisium Anvil to transform Unique items.

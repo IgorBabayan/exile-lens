@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace ExileLens.Core.Items;
 
 public interface IItemParser
@@ -867,19 +865,34 @@ public sealed class ItemTextParser : IItemParser
             span = span[1..];
         }
 
+        // Digits with thousands separators: "1,000", and "1 000" with a (no-break) space as the client writes
+        // Verisium's "Stack Size: 1/1 000". A separator counts only when a full group of three digits follows it.
+        long number = 0;
         var end = 0;
-        while (end < span.Length && (char.IsAsciiDigit(span[end]) || span[end] == ','))
+        while (end < span.Length)
         {
-            end++;
+            var c = span[end];
+            if (char.IsAsciiDigit(c))
+            {
+                number = (number * 10) + (c - '0');
+                if (number > int.MaxValue)
+                {
+                    return null;
+                }
+
+                end++;
+            }
+            else if (end > 0 && IsGroupSeparator(c) && IsDigitGroup(span[(end + 1)..]))
+            {
+                end++;
+            }
+            else
+            {
+                break;
+            }
         }
 
-        if (end == 0)
-        {
-            return null;
-        }
-
-        var digits = span[..end].ToString().Replace(",", string.Empty, StringComparison.Ordinal);
-        return int.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+        return end == 0 ? null : (int)number;
     }
 
     private static int? ParseRequiresLevel(string value)
@@ -888,6 +901,13 @@ public sealed class ItemTextParser : IItemParser
         var idx = value.IndexOf("Level ", StringComparison.Ordinal);
         return idx >= 0 ? LeadingInt(value[(idx + 6)..]) : null;
     }
+
+    private static bool IsGroupSeparator(char c) => c is ',' or ' ' or '\u00A0' or '\u202F';
+
+    /// <summary>Exactly three digits, then the end or a non-digit: "000" in "1 000", never "20" in "10, 20".</summary>
+    private static bool IsDigitGroup(ReadOnlySpan<char> rest) =>
+        rest.Length >= 3 && char.IsAsciiDigit(rest[0]) && char.IsAsciiDigit(rest[1]) && char.IsAsciiDigit(rest[2])
+        && (rest.Length == 3 || !char.IsAsciiDigit(rest[3]));
 
     private static void ParseStack(string value, out int? stack, out int? max)
     {

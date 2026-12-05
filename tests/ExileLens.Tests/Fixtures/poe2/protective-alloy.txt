@@ -1,0 +1,13 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Protective Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Belt: Recover (32-45) Runic Ward when a Charm is used
+Weapons: +(51-74) to maximum Runic Ward
+Shield: Recover (10-15) Runic Ward when you Block
+--------
+Right click this item then left click a Rare item to apply it.
+Shift click to unstack.

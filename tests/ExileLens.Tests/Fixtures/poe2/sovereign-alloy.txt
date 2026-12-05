@@ -1,0 +1,12 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Sovereign Alloy
+--------
+Stack Size: 1/10
+--------
+Removes a random modifier and augments a Rare item with a new guaranteed modifier
+Weapons: (20-30)% increased effect of Socketed Augment Items
+Armour: (24-30)% increased Runic Ward
+Jewellery or Belt: (20-30)% increased Explicit Resistance Modifier magnitudes
+--------
+Right click this item then left click a Rare item to apply it.
