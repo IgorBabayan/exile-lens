@@ -1,0 +1,12 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Allflame Ember of the Gilded
+--------
+Stack Size: 11/20
+--------
+Enchants a Map to substitute 12 Monster Packs in Area with Packs that
+convert dropped Equipment to Gold
+--------
+Right click this item then left click
+a non-Unique Map item to use.
+Shift click to unstack.

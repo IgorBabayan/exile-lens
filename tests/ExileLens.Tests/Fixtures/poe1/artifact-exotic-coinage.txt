@@ -1,0 +1,8 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Exotic Coinage
+--------
+Stack Size: 849/1,000
+--------
+These can be brought to Tujen to refresh his vendor inventory.
+Shift click to unstack.

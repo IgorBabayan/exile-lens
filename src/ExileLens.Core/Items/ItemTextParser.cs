@@ -33,12 +33,19 @@ public sealed class ItemTextParser : IItemParser
     private const string TattooMarker = "Tattoo of ";
     private const string RunegraftPrefix = "Runegraft of ";
 
+    /// <summary>PoE 1 Covens item classes: Wickerman viscera and Genesis Tree wombgifts.</summary>
+    private const string VisceraClass = "Viscera";
+    private const string WombgiftClass = "Wombgift";
+
+    /// <summary>The Wickerman slot a viscera attaches to: a single-line section right after the name.</summary>
+    private static readonly string[] VisceraSlots = ["Head", "Torso", "Upper Limb", "Lower Limb"];
+
     private static readonly string[] DescriptionPrefixes =
     [
         "Right click", "Place into", "Travel to this", "Can be used in", "Stack Size", "Shift click",
         "Use this", "Socket this", "Can only be", "Charm Slots", "Combine this", "Click to",
         "Take this item", "Place this", "Can be applied", "Used by", "Modifiers on this", "Unidentified items",
-        "Can be socketed",
+        "Can be socketed", "Take this to",
     ];
 
     private static readonly string[] InfluenceLines =
@@ -133,6 +140,10 @@ public sealed class ItemTextParser : IItemParser
         // Chronicle of Atzoatl: "Open Rooms:" then "Obstructed Rooms:", one room per line.
         List<TempleRoom>? templeRooms = baseType.Equals(TempleRoom.ChronicleBaseType, StringComparison.Ordinal) ? new List<TempleRoom>(16) : null;
 
+        // Viscera: "Head" / "Torso" / "Upper Limb" / "Lower Limb" on its own line names the Wickerman slot.
+        var isViscera = itemClass is not null && itemClass.Contains(VisceraClass, StringComparison.OrdinalIgnoreCase);
+        string? visceraSlot = null;
+
         for (var s = 1; s < sections.Count; s++)
         {
             var section = sections[s];
@@ -173,6 +184,13 @@ public sealed class ItemTextParser : IItemParser
 
             if (first.StartsWith("Note:", StringComparison.Ordinal))
             {
+                continue;
+            }
+
+            if (isViscera && visceraSlot is null && section.Count == 1 && Array.IndexOf(VisceraSlots, first) >= 0)
+            {
+                visceraSlot = first;
+                props["Slot"] = first;
                 continue;
             }
 
@@ -455,6 +473,7 @@ public sealed class ItemTextParser : IItemParser
             Properties = props,
             Mercenary = mercenary,
             TempleRooms = (IReadOnlyList<TempleRoom>?)templeRooms ?? [],
+            VisceraSlot = visceraSlot,
             HasAdvancedAffixInfo = advanced,
             UnparsedLines = unparsed,
         };
@@ -511,6 +530,19 @@ public sealed class ItemTextParser : IItemParser
     internal static ItemCategory DetectCategory(string? itemClass, string baseType, ItemRarity rarity)
     {
         var cls = itemClass ?? string.Empty;
+
+        // Before every base-name rule: "Lesser Elemental Essence" is a viscera, never an essence.
+        if (cls.Contains(VisceraClass, StringComparison.OrdinalIgnoreCase))
+        {
+            return ItemCategory.Viscera;
+        }
+
+        // Copies as Rarity: Currency, yet poe.ninja prices wombgifts per item level band, not on the exchange.
+        if (cls.Contains(WombgiftClass, StringComparison.OrdinalIgnoreCase))
+        {
+            return ItemCategory.Wombgift;
+        }
+
         if (cls.Contains("Waystone", StringComparison.OrdinalIgnoreCase))
         {
             return ItemCategory.Waystone;

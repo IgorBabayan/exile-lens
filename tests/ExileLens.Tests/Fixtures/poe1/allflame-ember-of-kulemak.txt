@@ -1,0 +1,11 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Allflame Ember of Kulemak
+--------
+Stack Size: 1/20
+--------
+Enchants a Map to substitute 7 Monster Packs in Area with Syndicate Members
+Pack Monsters revive after Final Map Boss has been slain
+--------
+Right click this item then left click
+a non-Unique Map item to use.

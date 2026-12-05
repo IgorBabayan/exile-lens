@@ -58,8 +58,8 @@ public sealed class TattooRunegraftTests
     [TestMethod]
     public void TattoosAndRunegraftsAskTheirOwnExchangeOverviewFirst()
     {
-        Assert.AreEqual("Tattoo", PoeNinjaMarketDataProvider.OrderedTypes(Games.Poe1, Fixture.Parse("poe1/tattoo-tukohama-shaman.txt", GameId.Poe1)).First());
-        Assert.AreEqual("Runegraft", PoeNinjaMarketDataProvider.OrderedTypes(Games.Poe1, Fixture.Parse("poe1/runegraft-of-the-bound.txt", GameId.Poe1)).First());
+        Assert.AreEqual("Tattoo", PoeNinjaMarketDataProvider.PreferredType(Games.Poe1, Fixture.Parse("poe1/tattoo-tukohama-shaman.txt", GameId.Poe1)));
+        Assert.AreEqual("Runegraft", PoeNinjaMarketDataProvider.PreferredType(Games.Poe1, Fixture.Parse("poe1/runegraft-of-the-bound.txt", GameId.Poe1)));
         CollectionAssert.Contains(Games.Poe1.NinjaExchangeTypes.ToList(), "Tattoo");
         CollectionAssert.Contains(Games.Poe1.NinjaExchangeTypes.ToList(), "Runegraft");
     }

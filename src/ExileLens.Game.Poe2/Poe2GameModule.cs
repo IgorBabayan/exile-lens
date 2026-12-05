@@ -54,7 +54,7 @@ public sealed class Poe2GameModule(IAppPaths paths) : IGameModule
         ["artificers"] = "Artificer's Orb",
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<string> NinjaExchangeTypes { get; } = ["Currency", "Fragments", "Essences", "Runes", "SoulCores", "Ritual", "Abyss", "Expedition", "Delirium", "Breach", "UncutGems", "Idols"];
+    public IReadOnlyList<string> NinjaExchangeTypes { get; } = ["Currency", "Fragments", "Essences", "Runes", "SoulCores", "Ritual", "Abyss", "Expedition", "Delirium", "Breach", "UncutGems", "Idols", "Verisium"];
 
     public IReadOnlySet<ItemCategory> BulkPricedCategories { get; } = new HashSet<ItemCategory>
     {

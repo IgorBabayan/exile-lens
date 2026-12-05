@@ -1298,6 +1298,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         parts.Add(item.Rarity switch
         {
             _ when item.Category == ItemCategory.Temple => "Temple of Atzoatl",
+            _ when item.Category == ItemCategory.Viscera => item.VisceraSlot is { } slot ? "Viscera · " + slot : "Viscera",
             ItemRarity.DivinationCard => "Divination card",
             ItemRarity.Unknown => item.ItemClass ?? "Item",
             _ => item.Rarity.ToString(),

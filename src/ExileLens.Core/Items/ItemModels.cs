@@ -88,6 +88,18 @@ public enum ItemCategory
 
     /// <summary>PoE 1 runegraft ("Runegraft of the Bound"): stackable, priced on the currency exchange.</summary>
     Runegraft,
+
+    /// <summary>
+    /// PoE 1 Genesis Tree wombgift ("Ancient Wombgift"): copies as Rarity: Currency, but poe.ninja prices it per item level
+    /// band in its stash item overview, not on the currency exchange.
+    /// </summary>
+    Wombgift,
+
+    /// <summary>
+    /// PoE 1 Wickerman viscera ("Lesser Goatman's Horn"): no rarity line, one body slot and one rolled implicit. A single
+    /// trade item searched by its tiered name and implicit roll.
+    /// </summary>
+    Viscera,
 }
 
 /// <summary>One modifier line as it appears on the item.</summary>
@@ -188,6 +200,9 @@ public sealed class ParsedItem
     /// <summary>Rooms of a Chronicle of Atzoatl in copy order (open rooms first, then obstructed ones); empty for every other item.</summary>
     public IReadOnlyList<TempleRoom> TempleRooms { get; init; } = [];
 
+    /// <summary>Wickerman slot of a viscera ("Head", "Torso", "Upper Limb", "Lower Limb"); null for every other item.</summary>
+    public string? VisceraSlot { get; init; }
+
     /// <summary>True when the clipboard text came from the advanced (Ctrl+Alt+C) copy with affix headers.</summary>
     public bool HasAdvancedAffixInfo { get; init; }
 
@@ -238,6 +253,7 @@ public sealed class ParsedItem
         Properties = Properties,
         Mercenary = Mercenary,
         TempleRooms = TempleRooms,
+        VisceraSlot = VisceraSlot,
         HasAdvancedAffixInfo = HasAdvancedAffixInfo,
         UnparsedLines = UnparsedLines,
     };

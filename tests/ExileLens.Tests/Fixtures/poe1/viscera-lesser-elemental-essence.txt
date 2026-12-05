@@ -1,0 +1,11 @@
+Item Class: Viscera
+Lesser Elemental Essence
+--------
+Torso
+--------
+Item Level: 45
+--------
+{ Implicit Modifier }
++15(14-18)% to Cold Resistance
+--------
+Take this to the Wickerman in a town or hideout to attach it.

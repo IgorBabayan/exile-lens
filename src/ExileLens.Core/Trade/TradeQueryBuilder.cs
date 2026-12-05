@@ -145,6 +145,12 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
     /// </summary>
     internal static bool IsSignatureModifier(ParsedItem item, IReadOnlyList<ItemModifier> mods, int start, int lineCount)
     {
+        // A viscera's rolled implicit is all it carries: its value is the price.
+        if (item.Category == ItemCategory.Viscera)
+        {
+            return true;
+        }
+
         for (var j = start; j < start + lineCount; j++)
         {
             var mod = mods[j];
@@ -174,7 +180,8 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         var isUnique = item.Rarity == ItemRarity.Unique;
         var preferLocal = item.ItemClass is not null && LocalPreferringClasses.Contains(item.ItemClass);
 
-        if (stats is not null && item.IsIdentified && item.Category is ItemCategory.Equipment or ItemCategory.Jewel or ItemCategory.Flask or ItemCategory.Charm or ItemCategory.Tablet or ItemCategory.Relic)
+        if (stats is not null && item.IsIdentified && item.Category is ItemCategory.Equipment or ItemCategory.Jewel or ItemCategory.Flask or ItemCategory.Charm or ItemCategory.Tablet or ItemCategory.Relic
+            or ItemCategory.Viscera)
         {
             var mods = item.Modifiers;
             var slots = item.HasAdvancedAffixInfo ? SlotsByLine(item) : null;
@@ -239,7 +246,7 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
             }
         }
 
-        if (item.ItemLevel is { } ilvl && item.Category is ItemCategory.Equipment or ItemCategory.Jewel && !isUnique)
+        if (item.ItemLevel is { } ilvl && item.Category is ItemCategory.Equipment or ItemCategory.Jewel or ItemCategory.Viscera && !isUnique)
         {
             filters.Add(new SearchFilter { Key = "ilvl", Kind = FilterKind.ItemLevel, Label = "Item level", Min = ilvl, Enabled = false });
         }
@@ -575,7 +582,13 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         };
 
         // An unidentified unique has no name in its copy; it carries one only once the user picked which unique it is.
-        if (item.Rarity == ItemRarity.Unique && item.TradeName is { } tradeName)
+        if (item.Category == ItemCategory.Viscera)
+        {
+            // Tiered names ("Lesser Goatman's Horn", "Greater Severed Rhoa Head") are searched as a term, as the trade
+            // site does: the tier prefix is not part of a type the item list knows.
+            query["term"] = item.BaseType;
+        }
+        else if (item.Rarity == ItemRarity.Unique && item.TradeName is { } tradeName)
         {
             query["name"] = tradeName;
             query["type"] = item.BaseType;

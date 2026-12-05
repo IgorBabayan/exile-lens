@@ -1,0 +1,9 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Feral Astrolabe
+--------
+Stack Size: 1/10
+--------
+Adds an Empowered Shaped Region containing capturable Beasts
+--------
+Right click this item and then left click a Map on your Atlas to apply a Shaped Region.

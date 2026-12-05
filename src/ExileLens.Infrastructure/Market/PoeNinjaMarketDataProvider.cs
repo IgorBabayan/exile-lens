@@ -46,6 +46,14 @@ public sealed class PoeNinjaMarketDataProvider(
     private readonly ConcurrentDictionary<string, CachedOverview> _cache = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<Task<ExchangeOverview?>>> _inflight = new(StringComparer.Ordinal);
 
+    /// <summary>Stash item overviews priced per item level band (wombgifts): only name, band, value and listings are kept.</summary>
+    private readonly ConcurrentDictionary<string, StashOverview> _stashCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<Task<StashOverview?>>> _stashInflight = new(StringComparer.Ordinal);
+
+    /// <summary>PoE 1 Expedition artifacts, listed in poe.ninja's "Artifact" exchange overview.</summary>
+    private static readonly FrozenSet<string> Poe1Artifacts =
+        new[] { "Astragali", "Exotic Coinage", "Scrap Metal", "Burial Medallion" }.ToFrozenSet(StringComparer.Ordinal);
+
     public string Name => "poe.ninja";
 
     private sealed record CachedOverview(ExchangeOverview Overview, string? ETag, DateTimeOffset FetchedAt);
@@ -55,6 +63,13 @@ public sealed class PoeNinjaMarketDataProvider(
     private const string ImageCdn = "https://web.poecdn.com";
 
     internal sealed record ExchangeOverview(string PrimaryId, string PrimaryName, IReadOnlyList<ExchangeLine> Lines, DateTimeOffset FetchedAt);
+
+    /// <summary>One stash overview line: a name at one item level band ("levelRequired"), valued in Chaos Orbs.</summary>
+    internal sealed record StashLine(string Name, int Level, decimal ChaosValue, int Listings, string? Icon);
+
+    internal sealed record StashOverview(IReadOnlyList<StashLine> Lines, DateTimeOffset FetchedAt);
+
+    private const string StashValueCurrency = "Chaos Orb";
 
     public async Task<CurrencyRates> GetCurrencyRatesAsync(IGameModule game, string league, CancellationToken cancellationToken)
     {
@@ -102,33 +117,152 @@ public sealed class PoeNinjaMarketDataProvider(
     public async Task<PriceEstimate?> GetBulkPriceAsync(IGameModule game, string league, ParsedItem item, string valuationCurrency, CancellationToken cancellationToken)
     {
         var rates = await GetCurrencyRatesAsync(game, league, cancellationToken).ConfigureAwait(false);
-        foreach (var type in OrderedTypes(game, item))
+        if (StashOverviewType(game.Game, item) is { } stashType)
         {
-            var overview = await GetOverviewAsync(game, league, type, cancellationToken).ConfigureAwait(false);
-            var line = overview?.Lines.FirstOrDefault(l => string.Equals(l.Name, item.BaseType, StringComparison.OrdinalIgnoreCase));
-            if (overview is null || line is null)
+            var stash = await GetStashOverviewAsync(game, league, stashType, cancellationToken).ConfigureAwait(false);
+            return stash is not null && PickBand(stash.Lines, item.BaseType, item.ItemLevel) is { } band
+                ? StashEstimate(band, stash.FetchedAt, rates, valuationCurrency)
+                : null;
+        }
+
+        // 1. The overview the base name points to: one request for every routed item.
+        var preferred = PreferredType(game, item);
+        var found = Estimate(await GetOverviewAsync(game, league, preferred, cancellationToken).ConfigureAwait(false), item, rates, valuationCurrency);
+        if (found is not null)
+        {
+            return found;
+        }
+
+        // 2. Overviews already downloaded for this league: no request at all.
+        List<string>? missing = null;
+        var now = time.GetUtcNow();
+        foreach (var type in game.NinjaExchangeTypes)
+        {
+            if (type == preferred)
             {
                 continue;
             }
 
-            var currency = valuationCurrency;
-            if (!rates.TryConvert(line.PrimaryValue, overview.PrimaryName, valuationCurrency, out var value))
+            if (_cache.TryGetValue(Key(game, league, type), out var cached) && now - cached.FetchedAt < FreshFor)
             {
-                value = line.PrimaryValue;
-                currency = overview.PrimaryName;
+                if (Estimate(cached.Overview, item, rates, valuationCurrency) is { } hit)
+                {
+                    return hit;
+                }
             }
-
-            var confidence = line.Volume switch
+            else
             {
-                >= 1000m => EstimateConfidence.High,
-                >= 50m => EstimateConfidence.Medium,
-                > 0m => EstimateConfidence.Low,
-                _ => EstimateConfidence.Low,
-            };
-            return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, overview.FetchedAt, false, $"{Name} exchange");
+                (missing ??= new List<string>(game.NinjaExchangeTypes.Count)).Add(type);
+            }
+        }
+
+        // 3. Only then the remaining categories, in order.
+        if (missing is not null)
+        {
+            foreach (var type in missing)
+            {
+                var overview = await GetOverviewAsync(game, league, type, cancellationToken).ConfigureAwait(false);
+                if (Estimate(overview, item, rates, valuationCurrency) is { } hit)
+                {
+                    return hit;
+                }
+            }
         }
 
         return null;
+    }
+
+    private PriceEstimate? Estimate(ExchangeOverview? overview, ParsedItem item, CurrencyRates rates, string valuationCurrency)
+    {
+        if (overview is null)
+        {
+            return null;
+        }
+
+        ExchangeLine? line = null;
+        foreach (var l in overview.Lines)
+        {
+            if (string.Equals(l.Name, item.BaseType, StringComparison.OrdinalIgnoreCase))
+            {
+                line = l;
+                break;
+            }
+        }
+
+        if (line is null)
+        {
+            return null;
+        }
+
+        var currency = valuationCurrency;
+        if (!rates.TryConvert(line.PrimaryValue, overview.PrimaryName, valuationCurrency, out var value))
+        {
+            value = line.PrimaryValue;
+            currency = overview.PrimaryName;
+        }
+
+        var confidence = line.Volume switch
+        {
+            >= 1000m => EstimateConfidence.High,
+            >= 50m => EstimateConfidence.Medium,
+            _ => EstimateConfidence.Low,
+        };
+        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, overview.FetchedAt, false, $"{Name} exchange");
+    }
+
+    private PriceEstimate StashEstimate(StashLine band, DateTimeOffset fetchedAt, CurrencyRates rates, string valuationCurrency)
+    {
+        var currency = valuationCurrency;
+        if (!rates.TryConvert(band.ChaosValue, StashValueCurrency, valuationCurrency, out var value))
+        {
+            value = band.ChaosValue;
+            currency = StashValueCurrency;
+        }
+
+        var confidence = band.Listings switch
+        {
+            >= 100 => EstimateConfidence.High,
+            >= 10 => EstimateConfidence.Medium,
+            _ => EstimateConfidence.Low,
+        };
+        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, fetchedAt, false, $"{Name} item level {band.Level}+");
+    }
+
+    /// <summary>poe.ninja stash overview that prices the item per item level band, or null when it is priced on the exchange.</summary>
+    internal static string? StashOverviewType(GameId game, ParsedItem item) =>
+        game == GameId.Poe1 && item.Category == ItemCategory.Wombgift ? "Wombgift" : null;
+
+    /// <summary>
+    /// The item's band: the highest "levelRequired" at or below its item level (item level 83 → the 75 band, 84 → 84).
+    /// Below the lowest band the lowest one; without an item level the most listed band.
+    /// </summary>
+    internal static StashLine? PickBand(IReadOnlyList<StashLine> lines, string name, int? itemLevel)
+    {
+        StashLine? best = null, lowest = null, mostListed = null;
+        foreach (var line in lines)
+        {
+            if (!string.Equals(line.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (lowest is null || line.Level < lowest.Level)
+            {
+                lowest = line;
+            }
+
+            if (mostListed is null || line.Listings > mostListed.Listings)
+            {
+                mostListed = line;
+            }
+
+            if (itemLevel is { } ilvl && line.Level <= ilvl && (best is null || line.Level > best.Level))
+            {
+                best = line;
+            }
+        }
+
+        return itemLevel is null ? mostListed : best ?? lowest;
     }
 
     public string? GetCachedIconUrl(IGameModule game, string league, string name)
@@ -142,6 +276,17 @@ public sealed class PoeNinjaMarketDataProvider(
             }
 
             foreach (var line in cached.Overview.Lines)
+            {
+                if (line.Icon is not null && string.Equals(line.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return line.Icon;
+                }
+            }
+        }
+
+        if (game.Game == GameId.Poe1 && _stashCache.TryGetValue(Key(game, league, "Wombgift"), out var stash))
+        {
+            foreach (var line in stash.Lines)
             {
                 if (line.Icon is not null && string.Equals(line.Name, name, StringComparison.OrdinalIgnoreCase))
                 {
@@ -344,31 +489,86 @@ public sealed class PoeNinjaMarketDataProvider(
         }
     }
 
-    internal static IEnumerable<string> OrderedTypes(IGameModule game, ParsedItem item)
+    /// <summary>
+    /// The exchange overview that lists the item, from its category and, for plain currency, its base name: a routed
+    /// item is found with one request instead of walking every category before it.
+    /// </summary>
+    internal static string PreferredType(IGameModule game, ParsedItem item)
     {
-        // Try the most likely category first to keep requests minimal: a tattoo or runegraft is found by its own
-        // overview in one request instead of walking every exchange category before it.
-        var preferred = item.Category switch
+        var poe2 = game.Game == GameId.Poe2;
+        return item.Category switch
         {
-            ItemCategory.Essence => game.Game == GameId.Poe2 ? "Essences" : "Essence",
-            ItemCategory.Fragment => game.Game == GameId.Poe2 ? "Fragments" : "Fragment",
+            ItemCategory.Essence => poe2 ? "Essences" : "Essence",
+            ItemCategory.Fragment => poe2 ? "Fragments" : "Fragment",
             ItemCategory.Scarab => "Scarab",
             ItemCategory.DivinationCard => "DivinationCard",
             ItemCategory.Rune => "Runes",
-            ItemCategory.SoulCore => "SoulCores",
-            ItemCategory.Omen => game.Game == GameId.Poe2 ? "Ritual" : "Omen",
+            ItemCategory.SoulCore => poe2 ? "SoulCores" : "Currency", // PoE 1 lists its soul cores with currency
+            ItemCategory.Omen => poe2 ? "Ritual" : "Omen",
             ItemCategory.Tattoo => "Tattoo",
             ItemCategory.Runegraft => "Runegraft",
-            _ => "Currency",
+            _ => poe2 ? Poe2CurrencyType(item.BaseType) : Poe1CurrencyType(item.BaseType),
         };
-        yield return preferred;
-        foreach (var t in game.NinjaExchangeTypes)
+    }
+
+    /// <summary>PoE 1 stackable currency by base name: "Allflame Ember of Toads" → AllflameEmber, "Runic Astrolabe" → Astrolabe.</summary>
+    internal static string Poe1CurrencyType(string baseType)
+    {
+        if (baseType.StartsWith("Allflame Ember of ", StringComparison.Ordinal))
         {
-            if (t != preferred)
-            {
-                yield return t;
-            }
+            return "AllflameEmber";
         }
+
+        if (baseType.EndsWith(" Astrolabe", StringComparison.Ordinal))
+        {
+            return "Astrolabe";
+        }
+
+        if (Poe1Artifacts.Contains(baseType))
+        {
+            return "Artifact";
+        }
+
+        if (baseType.EndsWith(" Fossil", StringComparison.Ordinal))
+        {
+            return "Fossil";
+        }
+
+        if (baseType.EndsWith(" Resonator", StringComparison.Ordinal))
+        {
+            return "Resonator";
+        }
+
+        if (baseType.EndsWith(" Oil", StringComparison.Ordinal))
+        {
+            return "Oil";
+        }
+
+        return baseType.EndsWith("Delirium Orb", StringComparison.Ordinal) ? "DeliriumOrb" : "Currency";
+    }
+
+    /// <summary>PoE 2 stackable currency by base name: "Adaptive Alloy" → Verisium, "Distilled Ire" → Delirium.</summary>
+    internal static string Poe2CurrencyType(string baseType)
+    {
+        if (baseType.EndsWith(" Alloy", StringComparison.Ordinal) || baseType.EndsWith("Verisium", StringComparison.Ordinal)
+            || baseType.EndsWith(" Starlit Ore", StringComparison.Ordinal) || baseType.Contains("'s Crest of ", StringComparison.Ordinal))
+        {
+            return "Verisium";
+        }
+
+        if (baseType.EndsWith(" Catalyst", StringComparison.Ordinal))
+        {
+            return "Breach";
+        }
+
+        if (baseType.StartsWith("Distilled ", StringComparison.Ordinal))
+        {
+            return "Delirium";
+        }
+
+        return baseType.EndsWith(" Artifact", StringComparison.Ordinal) || baseType.Equals("Exotic Coinage", StringComparison.Ordinal)
+            ? "Expedition"
+            : "Currency";
     }
 
     internal async Task<ExchangeOverview?> GetOverviewAsync(IGameModule game, string league, string type, CancellationToken cancellationToken)
@@ -433,6 +633,78 @@ public sealed class PoeNinjaMarketDataProvider(
         {
             _inflight.TryRemove(key, out _);
         }
+    }
+
+    internal async Task<StashOverview?> GetStashOverviewAsync(IGameModule game, string league, string type, CancellationToken cancellationToken)
+    {
+        var key = Key(game, league, type);
+        if (_stashCache.TryGetValue(key, out var cached) && time.GetUtcNow() - cached.FetchedAt < FreshFor)
+        {
+            return cached;
+        }
+
+        var lazy = _stashInflight.GetOrAdd(key, _ => new Lazy<Task<StashOverview?>>(() => FetchStashAsync(game, league, type, key)));
+        return await lazy.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<StashOverview?> FetchStashAsync(IGameModule game, string league, string type, string key)
+    {
+        _stashCache.TryGetValue(key, out var cached);
+        try
+        {
+            var baseUrl = settings.Current.Trade.NinjaBaseUrl;
+            baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? DefaultBaseUrl : baseUrl.TrimEnd('/');
+            var url = $"{baseUrl}/{game.NinjaSegment}/api/economy/stash/current/item/overview?league={Uri.EscapeDataString(league)}&type={Uri.EscapeDataString(type)}";
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogInformation("poe.ninja {Type} overview returned {Status}", type, (int)response.StatusCode);
+                return cached;
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token).ConfigureAwait(false);
+            var overview = new StashOverview(ParseStashLines(doc.RootElement), time.GetUtcNow());
+            _stashCache[key] = overview;
+            return overview;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            logger.LogWarning(ex, "poe.ninja {Type} overview request failed", type);
+            return cached;
+        }
+        finally
+        {
+            _stashInflight.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>Reads lines[].name / levelRequired / chaosValue / listingCount / icon; lines without a value are skipped.</summary>
+    internal static IReadOnlyList<StashLine> ParseStashLines(JsonElement root)
+    {
+        if (!root.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var result = new List<StashLine>(lines.GetArrayLength());
+        foreach (var line in lines.EnumerateArray())
+        {
+            if (line.ValueKind != JsonValueKind.Object
+                || !line.TryGetProperty("name", out var nm) || nm.ValueKind != JsonValueKind.String || nm.GetString() is not { Length: > 0 } name
+                || !line.TryGetProperty("chaosValue", out var cv) || cv.ValueKind != JsonValueKind.Number || !cv.TryGetDecimal(out var chaos))
+            {
+                continue;
+            }
+
+            var level = line.TryGetProperty("levelRequired", out var lr) && lr.ValueKind == JsonValueKind.Number && lr.TryGetInt32(out var l) ? l : 0;
+            var listings = line.TryGetProperty("listingCount", out var lc) && lc.ValueKind == JsonValueKind.Number && lc.TryGetInt32(out var c) ? c : 0;
+            var icon = line.TryGetProperty("icon", out var ic) && ic.ValueKind == JsonValueKind.String ? ic.GetString() : null;
+            result.Add(new StashLine(name, level, chaos, listings, string.IsNullOrWhiteSpace(icon) ? null : icon.StartsWith('/') ? ImageCdn + icon : icon));
+        }
+
+        return result;
     }
 
     internal static ExchangeOverview? ParseOverview(JsonElement root, IGameModule game, DateTimeOffset now)
