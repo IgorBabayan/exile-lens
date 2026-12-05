@@ -154,7 +154,8 @@ public sealed partial class MapModifiersViewModel : PageViewModel
 
     public ObservableCollection<ModifierProfile> Profiles { get; } = [];
 
-    public ObservableCollection<ModifierEntryViewModel> Visible { get; } = [];
+    // Refiltered as a whole on every search, category or level change: one Reset per filter, not one event per row.
+    public BulkObservableCollection<ModifierEntryViewModel> Visible { get; } = [];
 
     public ObservableCollection<CombinationRowViewModel> Combinations { get; } = [];
 
@@ -272,7 +273,7 @@ public sealed partial class MapModifiersViewModel : PageViewModel
     private void ApplyFilter()
     {
         var text = SearchText.Trim();
-        Visible.Clear();
+        var visible = new List<ModifierEntryViewModel>(_all.Count);
         foreach (var e in _all)
         {
             if (text.Length > 0 && !e.Description.Contains(text, StringComparison.OrdinalIgnoreCase))
@@ -290,9 +291,10 @@ public sealed partial class MapModifiersViewModel : PageViewModel
                 continue;
             }
 
-            Visible.Add(e);
+            visible.Add(e);
         }
 
+        Visible.ReplaceAll(visible);
         OnPropertyChanged(nameof(Summary));
     }
 

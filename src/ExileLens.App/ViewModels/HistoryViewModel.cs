@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -35,9 +34,10 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     public IReadOnlyList<string> GameFilters { get; } = ["All games", "Path of Exile", "Path of Exile 2"];
 
-    public ObservableCollection<PriceHistoryRow> PriceRows { get; } = [];
+    // Rebuilt as a whole (history change, search keystroke, game filter): one Reset per rebuild, not one event per row.
+    public BulkObservableCollection<PriceHistoryRow> PriceRows { get; } = [];
 
-    public ObservableCollection<MapHistoryRow> MapRows { get; } = [];
+    public BulkObservableCollection<MapHistoryRow> MapRows { get; } = [];
 
     [ObservableProperty]
     private int _selectedTab;
@@ -97,8 +97,9 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         _dirty = false;
         var q = SearchText.Trim();
-        PriceRows.Clear();
-        foreach (var p in _history.PriceChecks)
+        var priceChecks = _history.PriceChecks;
+        var priceRows = new List<PriceHistoryRow>(priceChecks.Count);
+        foreach (var p in priceChecks)
         {
             if (!GameMatches(p.Game) || (q.Length > 0 && !p.ItemName.Contains(q, StringComparison.OrdinalIgnoreCase) && !p.BaseType.Contains(q, StringComparison.OrdinalIgnoreCase)))
             {
@@ -108,7 +109,7 @@ public sealed partial class HistoryViewModel : PageViewModel
             var value = p.MarketLow is { } lo && p.MarketHigh is { } hi
                 ? $"{Formatting.Range(lo, hi)} {Formatting.Plural(p.ValuationCurrency ?? string.Empty, hi)}"
                 : "No estimate";
-            PriceRows.Add(new PriceHistoryRow(
+            priceRows.Add(new PriceHistoryRow(
                 p.Timestamp.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture),
                 p.Game == GameId.Poe1 ? "PoE 1" : "PoE 2",
                 p.ItemName,
@@ -117,15 +118,18 @@ public sealed partial class HistoryViewModel : PageViewModel
                 p.DisenchantSummary));
         }
 
-        MapRows.Clear();
-        foreach (var m in _history.MapChecks)
+        PriceRows.ReplaceAll(priceRows);
+
+        var mapChecks = _history.MapChecks;
+        var mapRows = new List<MapHistoryRow>(mapChecks.Count);
+        foreach (var m in mapChecks)
         {
             if (!GameMatches(m.Game) || (q.Length > 0 && !m.MapName.Contains(q, StringComparison.OrdinalIgnoreCase) && !m.Modifiers.Exists(x => x.Contains(q, StringComparison.OrdinalIgnoreCase))))
             {
                 continue;
             }
 
-            MapRows.Add(new MapHistoryRow(
+            mapRows.Add(new MapHistoryRow(
                 m.Timestamp.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture),
                 m.Game == GameId.Poe1 ? "PoE 1" : "PoE 2",
                 m.Tier is { } t ? $"Tier {t} · {m.MapName}" : m.MapName,
@@ -133,5 +137,7 @@ public sealed partial class HistoryViewModel : PageViewModel
                 m.ProfileName,
                 string.Join(" · ", m.Modifiers)));
         }
+
+        MapRows.ReplaceAll(mapRows);
     }
 }

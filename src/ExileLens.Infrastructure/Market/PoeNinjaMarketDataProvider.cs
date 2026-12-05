@@ -46,6 +46,12 @@ public sealed class PoeNinjaMarketDataProvider(
     private readonly ConcurrentDictionary<string, CachedOverview> _cache = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<Task<ExchangeOverview?>>> _inflight = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Last rates built per game and league, with the overviews they were built from. Building them copies every line of
+    /// every downloaded category into a frozen dictionary, so it is done once per data refresh, not on every bulk check.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, RatesMemo> _rates = new(StringComparer.Ordinal);
+
     /// <summary>Stash item overviews priced per item level band (wombgifts): only name, band, value and listings are kept.</summary>
     private readonly ConcurrentDictionary<string, StashOverview> _stashCache = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<Task<StashOverview?>>> _stashInflight = new(StringComparer.Ordinal);
@@ -62,7 +68,51 @@ public sealed class PoeNinjaMarketDataProvider(
 
     private const string ImageCdn = "https://web.poecdn.com";
 
-    internal sealed record ExchangeOverview(string PrimaryId, string PrimaryName, IReadOnlyList<ExchangeLine> Lines, DateTimeOffset FetchedAt);
+    internal sealed record ExchangeOverview(string PrimaryId, string PrimaryName, IReadOnlyList<ExchangeLine> Lines, DateTimeOffset FetchedAt)
+    {
+        // Built on first lookup and carried over by "with" copies (a 304 refresh keeps the same lines). A race only builds
+        // the same index twice.
+        private LineIndex? _index;
+
+        private LineIndex Index => _index ??= LineIndex.Build(Lines);
+
+        /// <summary>First line with this name (case-insensitive); null when not listed. O(1) instead of a scan per lookup.</summary>
+        public ExchangeLine? Find(string name) => Index.ByName.GetValueOrDefault(name);
+
+        /// <summary>Art of the first line with this name that has any; null when none does.</summary>
+        public string? FindIcon(string name) => Index.Icons.GetValueOrDefault(name);
+    }
+
+    internal sealed class LineIndex
+    {
+        private LineIndex(Dictionary<string, ExchangeLine> byName, Dictionary<string, string> icons)
+        {
+            ByName = byName;
+            Icons = icons;
+        }
+
+        public Dictionary<string, ExchangeLine> ByName { get; }
+
+        public Dictionary<string, string> Icons { get; }
+
+        public static LineIndex Build(IReadOnlyList<ExchangeLine> lines)
+        {
+            var byName = new Dictionary<string, ExchangeLine>(lines.Count, StringComparer.OrdinalIgnoreCase);
+            var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in lines)
+            {
+                byName.TryAdd(line.Name, line);
+                if (line.Icon is not null)
+                {
+                    icons.TryAdd(line.Name, line.Icon);
+                }
+            }
+
+            return new LineIndex(byName, icons);
+        }
+    }
+
+    private sealed record RatesMemo(ExchangeOverview Currency, ExchangeOverview?[] Others, CurrencyRates Rates);
 
     /// <summary>One stash overview line: a name at one item level band ("levelRequired"), valued in Chaos Orbs.</summary>
     internal sealed record StashLine(string Name, int Level, decimal ChaosValue, int Listings, string? Icon);
@@ -79,7 +129,28 @@ public sealed class PoeNinjaMarketDataProvider(
             return CurrencyRates.Empty(game.DefaultValuationCurrency);
         }
 
-        var values = new List<KeyValuePair<string, decimal>>(overview.Lines.Count * 2);
+        // Shards and other exchange categories are valued in the same primary currency: whatever is downloaded counts.
+        var others = OtherOverviews(game, league);
+        var memoKey = RatesKey(game, league);
+        if (_rates.TryGetValue(memoKey, out var memo) && ReferenceEquals(memo.Currency, overview) && SameOverviews(memo.Others, others))
+        {
+            return memo.Rates;
+        }
+
+        var rates = BuildRates(game, overview, others);
+        _rates[memoKey] = new RatesMemo(overview, others, rates);
+        return rates;
+    }
+
+    private CurrencyRates BuildRates(IGameModule game, ExchangeOverview overview, ExchangeOverview?[] others)
+    {
+        var capacity = overview.Lines.Count * 2;
+        foreach (var other in others)
+        {
+            capacity += other?.Lines.Count ?? 0;
+        }
+
+        var values = new List<KeyValuePair<string, decimal>>(capacity);
         foreach (var line in overview.Lines)
         {
             values.Add(new(line.Name, line.PrimaryValue));
@@ -89,29 +160,60 @@ public sealed class PoeNinjaMarketDataProvider(
         // Also expose trade ids ("exalted") under their display names when poe.ninja ids differ.
         foreach (var (tradeId, name) in game.TradeCurrencyNames)
         {
-            var match = overview.Lines.FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (match is not null)
+            if (overview.Find(name) is { } match)
             {
                 values.Add(new(tradeId, match.PrimaryValue));
             }
         }
 
-        // Shards and other exchange categories are valued in the same primary currency.
-        foreach (var type in game.NinjaExchangeTypes)
+        foreach (var other in others)
         {
-            if (type == "Currency")
+            if (other is null)
             {
                 continue;
             }
 
-            var other = _cache.GetValueOrDefault(Key(game, league, type));
-            if (other is not null)
+            foreach (var line in other.Lines)
             {
-                values.AddRange(other.Overview.Lines.Select(l => new KeyValuePair<string, decimal>(l.Name, l.PrimaryValue)));
+                values.Add(new(line.Name, line.PrimaryValue));
             }
         }
 
         return new CurrencyRates(overview.PrimaryName, values, overview.FetchedAt, Name);
+    }
+
+    /// <summary>Cached overviews of every exchange category except "Currency", in category order (null when not downloaded).</summary>
+    private ExchangeOverview?[] OtherOverviews(IGameModule game, string league)
+    {
+        var types = game.NinjaExchangeTypes;
+        var result = new ExchangeOverview?[types.Count];
+        for (var i = 0; i < types.Count; i++)
+        {
+            if (types[i] != "Currency" && _cache.TryGetValue(Key(game, league, types[i]), out var cached))
+            {
+                result[i] = cached.Overview;
+            }
+        }
+
+        return result;
+    }
+
+    private static bool SameOverviews(ExchangeOverview?[] a, ExchangeOverview?[] b)
+    {
+        if (a.Length != b.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Length; i++)
+        {
+            if (!ReferenceEquals(a[i], b[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public async Task<PriceEstimate?> GetBulkPriceAsync(IGameModule game, string league, ParsedItem item, string valuationCurrency, CancellationToken cancellationToken)
@@ -179,16 +281,7 @@ public sealed class PoeNinjaMarketDataProvider(
             return null;
         }
 
-        ExchangeLine? line = null;
-        foreach (var l in overview.Lines)
-        {
-            if (string.Equals(l.Name, item.BaseType, StringComparison.OrdinalIgnoreCase))
-            {
-                line = l;
-                break;
-            }
-        }
-
+        var line = overview.Find(item.BaseType);
         if (line is null)
         {
             return null;
@@ -270,17 +363,9 @@ public sealed class PoeNinjaMarketDataProvider(
         // Cache-only lookup across the exchange categories that were already downloaded for this league.
         foreach (var type in game.NinjaExchangeTypes)
         {
-            if (!_cache.TryGetValue(Key(game, league, type), out var cached))
+            if (_cache.TryGetValue(Key(game, league, type), out var cached) && cached.Overview.FindIcon(name) is { } icon)
             {
-                continue;
-            }
-
-            foreach (var line in cached.Overview.Lines)
-            {
-                if (line.Icon is not null && string.Equals(line.Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return line.Icon;
-                }
+                return icon;
             }
         }
 
@@ -799,4 +884,6 @@ public sealed class PoeNinjaMarketDataProvider(
     }
 
     private static string Key(IGameModule game, string league, string type) => $"{game.Game}|{league}|{type}";
+
+    private static string RatesKey(IGameModule game, string league) => $"{game.Game}|{league}";
 }
