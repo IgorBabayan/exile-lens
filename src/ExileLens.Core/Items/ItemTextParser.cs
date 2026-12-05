@@ -29,6 +29,10 @@ public sealed class ItemTextParser : IItemParser
     private const string ObstructedRoomsHeader = "Obstructed Rooms:";
     private const string ClosedRoomsHeader = "Closed Rooms:";
 
+    /// <summary>PoE 1 passive-tree currency: tattoos replace small passives, runegrafts replace masteries.</summary>
+    private const string TattooMarker = "Tattoo of ";
+    private const string RunegraftPrefix = "Runegraft of ";
+
     private static readonly string[] DescriptionPrefixes =
     [
         "Right click", "Place into", "Travel to this", "Can be used in", "Stack Size", "Shift click",
@@ -242,7 +246,11 @@ public sealed class ItemTextParser : IItemParser
             // Gem property blocks open with a tag line ("Aura, Banner, Spell, AoE, Duration") and may carry free-text
             // lines between "Key: value" pairs; the first block before any modifiers is still the property block.
             var lenientGemSection = !isPropertySection && rarity == ItemRarity.Gem && modifierSectionCount == 0 && HasPropertyLine(section);
-            if (isPropertySection || lenientGemSection)
+
+            // Currency property blocks may carry a free-text line after the stack size ("Stack Size: 1/10" then
+            // "Replaces one Small Strength Passive Skill" on tattoos and runegrafts): still the property block.
+            var lenientCurrencySection = !isPropertySection && rarity == ItemRarity.Currency && modifierSectionCount == 0 && LooksLikeProperty(first);
+            if (isPropertySection || lenientGemSection || lenientCurrencySection)
             {
                 foreach (var line in section)
                 {
@@ -252,8 +260,13 @@ public sealed class ItemTextParser : IItemParser
                         continue;
                     }
 
-                    if (lenientGemSection && !LooksLikeProperty(line))
+                    if ((lenientGemSection || lenientCurrencySection) && !LooksLikeProperty(line))
                     {
+                        if (lenientCurrencySection)
+                        {
+                            unparsed.Add(line);
+                        }
+
                         continue;
                     }
 
@@ -401,6 +414,7 @@ public sealed class ItemTextParser : IItemParser
         if (rarity == ItemRarity.Unknown)
         {
             rarity = category is ItemCategory.Currency or ItemCategory.Essence or ItemCategory.Scarab or ItemCategory.Omen or ItemCategory.Rune
+                or ItemCategory.Tattoo or ItemCategory.Runegraft
                 ? ItemRarity.Currency
                 : ItemRarity.Normal;
         }
@@ -589,6 +603,18 @@ public sealed class ItemTextParser : IItemParser
             if (baseType.StartsWith("Omen", StringComparison.OrdinalIgnoreCase) || cls.Contains("Omen", StringComparison.OrdinalIgnoreCase))
             {
                 return ItemCategory.Omen;
+            }
+
+            // Before the rune check: "Runegraft of the Bound" must never be read as a PoE 2 rune.
+            if (baseType.StartsWith(RunegraftPrefix, StringComparison.Ordinal))
+            {
+                return ItemCategory.Runegraft;
+            }
+
+            // "Tattoo of the Tukohama Shaman", "Journey Tattoo of the Body", "Loyalty Tattoo of Ikiaho".
+            if (baseType.Contains(TattooMarker, StringComparison.Ordinal))
+            {
+                return ItemCategory.Tattoo;
             }
 
             if (baseType.Contains("Soul Core", StringComparison.OrdinalIgnoreCase))

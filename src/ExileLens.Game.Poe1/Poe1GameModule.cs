@@ -63,11 +63,12 @@ public sealed class Poe1GameModule(IAppPaths paths) : IGameModule
         ["scour"] = "Orb of Scouring",
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<string> NinjaExchangeTypes { get; } = ["Currency", "Fragment", "Scarab", "Essence", "Fossil", "Resonator", "Oil", "DivinationCard", "DeliriumOrb", "Omen", "Tattoo"];
+    public IReadOnlyList<string> NinjaExchangeTypes { get; } = ["Currency", "Fragment", "Scarab", "Essence", "Fossil", "Resonator", "Oil", "DivinationCard", "DeliriumOrb", "Omen", "Tattoo", "Runegraft"];
 
     public IReadOnlySet<ItemCategory> BulkPricedCategories { get; } = new HashSet<ItemCategory>
     {
         ItemCategory.Currency, ItemCategory.Fragment, ItemCategory.Essence, ItemCategory.Scarab, ItemCategory.DivinationCard, ItemCategory.Omen,
+        ItemCategory.Tattoo, ItemCategory.Runegraft,
     }.ToFrozenSet();
 
     public IReadOnlySet<ItemCategory> SupportedCategories { get; } = new HashSet<ItemCategory>
@@ -75,6 +76,7 @@ public sealed class Poe1GameModule(IAppPaths paths) : IGameModule
         ItemCategory.Equipment, ItemCategory.Jewel, ItemCategory.Flask, ItemCategory.Currency, ItemCategory.Fragment, ItemCategory.Map,
         ItemCategory.Gem, ItemCategory.DivinationCard, ItemCategory.Essence, ItemCategory.Scarab, ItemCategory.Omen, ItemCategory.Relic,
         ItemCategory.Corpse, ItemCategory.MercenaryWarrant, ItemCategory.SanctumResearch, ItemCategory.Temple,
+        ItemCategory.Tattoo, ItemCategory.Runegraft,
     }.ToFrozenSet();
 
     public RewardRuleSet RewardRules => _rewards.Value;
