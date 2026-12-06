@@ -579,7 +579,17 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         Initial = item.DisplayName.Length > 0 ? item.DisplayName[..1] : "?";
         MetaLine = BuildMeta(item);
         ResetIcon();
-        ShowIcon(_pricing.PeekIconUrl(session));
+        if (_pricing.PeekIconUrl(session) is { } iconUrl)
+        {
+            ShowIcon(iconUrl);
+        }
+        else
+        {
+            // Not known yet: static-data or unique art (disk cached) usually arrives long before any search result.
+            _iconCts = new CancellationTokenSource();
+            _ = ResolveIconAsync(session, _iconCts.Token);
+        }
+
         StopPendingSearch();
         _resultShown = false;
 
@@ -946,6 +956,24 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         _ = LoadIconAsync(url, _iconCts.Token);
     }
 
+    private async Task ResolveIconAsync(PriceCheckSession session, CancellationToken token)
+    {
+        try
+        {
+            var url = await _pricing.ResolveIconUrlAsync(session, token);
+
+            // A search result may have shown art meanwhile; it wins.
+            if (url is not null && !token.IsCancellationRequested && ReferenceEquals(_session, session) && _iconUrl is null)
+            {
+                ShowIcon(url);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // another item was opened or the overlay closed
+        }
+    }
+
     private async Task LoadIconAsync(string url, CancellationToken token)
     {
         try
@@ -1005,7 +1033,8 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         var useIcons = _settings.Current.Trade.ShowCurrencyIcons;
         CancelCurrencyIcons();
         _resultShown = true;
-        CanOpenTrade = !_session!.UsesBulkPricing;
+        // A bulk item priced from trade listings (a card missing from the exchange data) can be opened on the trade site.
+        CanOpenTrade = !_session!.UsesBulkPricing || result.TradeUrl is not null;
         ShowIcon(result.IconUrl);
         Error = result.Error;
 

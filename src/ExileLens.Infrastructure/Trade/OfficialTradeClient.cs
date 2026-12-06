@@ -156,19 +156,26 @@ public sealed class OfficialTradeClient(HttpClient http, RateLimiter limiter, IL
             string? summary = null;
             string? icon = null;
             string? type = null;
+            int? stackSize = null;
             if (entry.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object)
             {
                 var name = item.TryGetProperty("name", out var nm) ? nm.GetString() : null;
                 type = item.TryGetProperty("typeLine", out var tl) ? tl.GetString() : null;
                 icon = item.TryGetProperty("icon", out var ic) && ic.ValueKind == JsonValueKind.String ? ic.GetString() : null;
+                stackSize = item.TryGetProperty("stackSize", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var size) && size > 0
+                    ? size
+                    : null;
+
+                // Stackable items (cards, currency) have no meaningful item level; their stack size is what matters.
                 var details = IsGem(item)
                     ? GemDetails(item)
+                    : stackSize is { } n ? (n > 1 ? $" · stack of {n}" : string.Empty)
                     : item.TryGetProperty("ilvl", out var il) && il.TryGetInt32(out var lvl) ? $" · ilvl {lvl}" : string.Empty;
                 summary = string.IsNullOrEmpty(name) ? $"{type}{details}" : $"{name}, {type}{details}";
             }
 
             var id = entry.TryGetProperty("id", out var idEl) ? idEl.GetString() ?? string.Empty : string.Empty;
-            list.Add(new TradeListing(id, amount, currency, account, online, indexed, summary, icon, type));
+            list.Add(new TradeListing(id, amount, currency, account, online, indexed, summary, icon, type, stackSize));
         }
 
         return list;

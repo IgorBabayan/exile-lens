@@ -52,6 +52,13 @@ public interface IPriceEstimationService
     /// <summary>Icon URL already known for this item (from earlier searches or cached exchange data). Never blocks.</summary>
     string? PeekIconUrl(PriceCheckSession session);
 
+    /// <summary>
+    /// Icon URL for the item header before any search: <see cref="PeekIconUrl"/>, then the trade static-data art of
+    /// exchange-style items and the art of an identified unique (both disk cached). Null when no source knows the item
+    /// (rare and magic bases get their art from the first search). Never throws for network errors.
+    /// </summary>
+    Task<string?> ResolveIconUrlAsync(PriceCheckSession session, CancellationToken cancellationToken);
+
     string BuildTradeUrl(PriceCheckSession session);
 
     /// <summary>
@@ -92,7 +99,14 @@ public sealed class PriceCheckService : IPriceEstimationService
     private readonly ConcurrentDictionary<GameId, IReadOnlyDictionary<string, string[]>> _uniques = new();
     private readonly ConcurrentDictionary<GameId, IReadOnlyDictionary<string, TradeTypeVariant>> _gemVariants = new();
     private readonly ConcurrentDictionary<string, string> _icons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<GameId, IReadOnlyDictionary<string, string>> _itemIcons = new();
     private const int MaxRememberedIcons = 4096;
+
+    /// <summary>
+    /// Every divination card has the same inventory art (the card back, "Art/2DItems/Divination/InventoryIcon"); used when
+    /// neither a listing nor the static data has supplied it yet.
+    /// </summary>
+    internal const string DivinationCardIconUrl = "https://web.poecdn.com/image/Art/2DItems/Divination/InventoryIcon.png?scale=1&w=1&h=1";
 
     public PriceCheckService(
         ITradeClient trade,
@@ -133,7 +147,35 @@ public sealed class PriceCheckService : IPriceEstimationService
 
         // Same download and cache: transfigured gems then search by base + discriminator from the first check.
         await LoadGemVariantsAsync(game, cancellationToken).ConfigureAwait(false);
+
+        // Static-data art (one small disk-cached map): exchange items then show their icon the moment the overlay opens.
+        await LoadItemIconsAsync(game, cancellationToken).ConfigureAwait(false);
     }
+
+    private async Task<IReadOnlyDictionary<string, string>?> LoadItemIconsAsync(IGameModule game, CancellationToken cancellationToken)
+    {
+        if (_itemIcons.TryGetValue(game.Game, out var known))
+        {
+            return known;
+        }
+
+        var map = await _tradeData.GetItemIconsAsync(game, cancellationToken).ConfigureAwait(false);
+        if (map.Count == 0)
+        {
+            return null; // an empty (failed) load is not remembered, so a later check retries
+        }
+
+        _itemIcons[game.Game] = map;
+        return map;
+    }
+
+    /// <summary>
+    /// Bulk items are priced from poe.ninja, which lists only part of what trades in bulk: the exchange overviews miss
+    /// many divination cards ("Doedre's Madness"), league items such as Enshrouding Crystals and Threads, and whole
+    /// categories in some leagues (astrolabes). Every one of them is still a normal trade item, so a bulk item poe.ninja
+    /// does not list is searched on the trade site instead of being left without a price.
+    /// </summary>
+    internal static bool HasTradeFallback(PriceCheckSession session) => session.UsesBulkPricing && session.Item.BaseType.Length > 0;
 
     private async Task LoadGemVariantsAsync(IGameModule game, CancellationToken cancellationToken)
     {
@@ -235,16 +277,66 @@ public sealed class PriceCheckService : IPriceEstimationService
         return ComputeRewards(session, rates, market);
     }
 
-    public string? PeekIconUrl(PriceCheckSession session)
+    public string? PeekIconUrl(PriceCheckSession session) => PeekKnownIconUrl(session) ?? SharedArtUrl(session.Item);
+
+    /// <summary>Art for this very item from what is already in memory, without the shared divination card art.</summary>
+    private string? PeekKnownIconUrl(PriceCheckSession session)
     {
         var item = session.Item;
-        if (_icons.TryGetValue(IconKey(session.Game.Game, item), out var url))
+        var game = session.Game.Game;
+        if (_icons.TryGetValue(IconKey(game, item), out var url))
         {
             return url;
         }
 
-        return session.UsesBulkPricing ? _market.GetCachedIconUrl(session.Game, session.League, item.BaseType) : null;
+        if (session.UsesBulkPricing && _market.GetCachedIconUrl(session.Game, session.League, item.BaseType) is { } cached)
+        {
+            return cached;
+        }
+
+        return StaticIconUrl(game, item);
     }
+
+    private static string? SharedArtUrl(ParsedItem item) => item.Category == ItemCategory.DivinationCard ? DivinationCardIconUrl : null;
+
+    public async Task<string?> ResolveIconUrlAsync(PriceCheckSession session, CancellationToken cancellationToken)
+    {
+        if (PeekKnownIconUrl(session) is { } known)
+        {
+            return known;
+        }
+
+        var item = session.Item;
+        if (item.BaseType.Length == 0)
+        {
+            return SharedArtUrl(item);
+        }
+
+        // Stackable and other exchange-style items: the static-data map (loaded once per game, disk cached for a week).
+        if (!_itemIcons.ContainsKey(session.Game.Game)
+            && await LoadItemIconsAsync(session.Game, cancellationToken).ConfigureAwait(false) is { } icons
+            && icons.TryGetValue(item.BaseType, out var art))
+        {
+            return art;
+        }
+
+        // Identified unique: its art from the unique overview (one compact map per group, disk cached for a week).
+        if (item.Rarity == ItemRarity.Unique && item.TradeName is { Length: > 0 } name)
+        {
+            var uniques = await _market.GetUniqueIconsAsync(session.Game, session.League, item, cancellationToken).ConfigureAwait(false);
+            if (uniques.TryGetValue(name, out var uniqueArt))
+            {
+                // Remembered: a later search keeps this art instead of swapping it for a listing's.
+                RememberIconUrl(IconKey(session.Game.Game, item), uniqueArt);
+                return uniqueArt;
+            }
+        }
+
+        return SharedArtUrl(item);
+    }
+
+    private string? StaticIconUrl(GameId game, ParsedItem item) =>
+        item.BaseType.Length > 0 && _itemIcons.TryGetValue(game, out var icons) && icons.TryGetValue(item.BaseType, out var url) ? url : null;
 
     public string BuildTradeUrl(PriceCheckSession session) =>
         _trade.BuildSearchUrl(session.Game, session.League, _queryBuilder.Build(session.Item, session.Filters, Options(session)));
@@ -264,11 +356,19 @@ public sealed class PriceCheckService : IPriceEstimationService
 
             if (session.UsesBulkPricing)
             {
-                estimate = await _market.GetBulkPriceAsync(session.Game, session.League, session.Item, session.ValuationCurrency, cancellationToken).ConfigureAwait(false)
-                           ?? PriceEstimate.Unavailable(session.ValuationCurrency, _market.Name, now);
-                listings = [];
-                tradeUrl = null;
-                fromCache = false;
+                var bulk = await _market.GetBulkPriceAsync(session.Game, session.League, session.Item, session.ValuationCurrency, cancellationToken).ConfigureAwait(false);
+                if (bulk is null && HasTradeFallback(session))
+                {
+                    // Not listed in the aggregated market data: priced from trade listings (per item for stacks).
+                    (estimate, listings, tradeUrl, fromCache) = await TradeSearchAsync(session, rates, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    estimate = bulk ?? PriceEstimate.Unavailable(session.ValuationCurrency, _market.Name, now);
+                    listings = [];
+                    tradeUrl = null;
+                    fromCache = false;
+                }
             }
             else
             {
@@ -279,20 +379,7 @@ public sealed class PriceCheckService : IPriceEstimationService
                     await LoadGemVariantsAsync(session.Game, cancellationToken).ConfigureAwait(false);
                 }
 
-                var query = _queryBuilder.Build(session.Item, session.Filters, Options(session));
-                var key = CacheKey(session, query);
-                if (_cache.TryGetValue(key, out (PriceEstimate, IReadOnlyList<MarketListing>, string?) cached))
-                {
-                    (estimate, listings, tradeUrl) = cached;
-                    fromCache = true;
-                }
-                else
-                {
-                    var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<(PriceEstimate, IReadOnlyList<MarketListing>, string?)>>(
-                        () => SearchAsync(session, query, rates, key)));
-                    (estimate, listings, tradeUrl) = await lazy.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    fromCache = false;
-                }
+                (estimate, listings, tradeUrl, fromCache) = await TradeSearchAsync(session, rates, cancellationToken).ConfigureAwait(false);
             }
 
             var rewards = ComputeRewards(session, rates, estimate);
@@ -307,6 +394,23 @@ public sealed class PriceCheckService : IPriceEstimationService
             _logger.LogWarning(ex, "Price check failed for {Item}", session.Item.DisplayName);
             return Failed(session, rates, now, "Market data is unavailable right now.", started);
         }
+    }
+
+    /// <summary>Trade search with the session's filters: a cached result when there is one, else one shared request.</summary>
+    private async Task<(PriceEstimate, IReadOnlyList<MarketListing>, string?, bool)> TradeSearchAsync(
+        PriceCheckSession session, CurrencyRates rates, CancellationToken cancellationToken)
+    {
+        var query = _queryBuilder.Build(session.Item, session.Filters, Options(session));
+        var key = CacheKey(session, query);
+        if (_cache.TryGetValue(key, out (PriceEstimate, IReadOnlyList<MarketListing>, string?) cached))
+        {
+            return (cached.Item1, cached.Item2, cached.Item3, true);
+        }
+
+        var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<(PriceEstimate, IReadOnlyList<MarketListing>, string?)>>(
+            () => SearchAsync(session, query, rates, key)));
+        var (estimate, listings, tradeUrl) = await lazy.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return (estimate, listings, tradeUrl, false);
     }
 
     public TimeSpan GetAutoSearchDelay(PriceCheckSession session)
@@ -339,14 +443,16 @@ public sealed class PriceCheckService : IPriceEstimationService
     private static string IconKey(GameId game, ParsedItem item) =>
         item.Rarity == ItemRarity.Unique && item.Name is { Length: > 0 } name
             ? $"{game}|u|{name}"
-            : $"{game}|b|{item.BaseType}";
+            : item.Category == ItemCategory.DivinationCard
+                ? $"{game}|card" // one art for every card: learned once, shown for all
+                : $"{game}|b|{item.BaseType}";
 
     private void RememberIcon(GameId game, ParsedItem item, List<TradeListing> fetched)
     {
         var key = IconKey(game, item);
-        if (item.BaseType.Length == 0 || _icons.ContainsKey(key))
+        if (item.BaseType.Length == 0 || _icons.ContainsKey(key) || StaticIconUrl(game, item) is not null)
         {
-            return;
+            return; // static-data art is kept, so the header never swaps one copy of the art for another
         }
 
         // Only trust art from a listing of the same base: with the base filter off, other bases can be returned.
@@ -392,9 +498,11 @@ public sealed class PriceCheckService : IPriceEstimationService
             var listings = new List<MarketListing>(fetched.Count);
             foreach (var l in fetched)
             {
+                // Stacked listings (divination cards) are priced per item, so they compare with single ones.
                 var name = session.Game.TradeCurrencyNames.GetValueOrDefault(l.Currency, l.Currency);
-                decimal? value = rates.TryConvert(l.Amount, name, session.ValuationCurrency, out var v) ? v : null;
-                listings.Add(new MarketListing(l.Id, new CurrencyAmount(l.Amount, name), value, l.AccountName, l.Online, l.Indexed, l.ItemSummary));
+                var amount = l.UnitAmount;
+                decimal? value = rates.TryConvert(amount, name, session.ValuationCurrency, out var v) ? v : null;
+                listings.Add(new MarketListing(l.Id, new CurrencyAmount(amount, name), value, l.AccountName, l.Online, l.Indexed, l.ItemSummary));
             }
 
             var estimate = ListingPriceEstimator.Estimate(listings, search.Total, session.ValuationCurrency, _time.GetUtcNow());

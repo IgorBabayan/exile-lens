@@ -318,12 +318,52 @@ public sealed class PoeNinjaMarketDataProvider(
             >= 10 => EstimateConfidence.Medium,
             _ => EstimateConfidence.Low,
         };
-        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, fetchedAt, false, $"{Name} item level {band.Level}+");
+        // Overviews without item level bands (invitations, vials) carry level 0: no band to name.
+        var source = band.Level > 0 ? $"{Name} item level {band.Level}+" : $"{Name} listings";
+        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, fetchedAt, false, source);
     }
 
-    /// <summary>poe.ninja stash overview that prices the item per item level band, or null when it is priced on the exchange.</summary>
-    internal static string? StashOverviewType(GameId game, ParsedItem item) =>
-        game == GameId.Poe1 && item.Category == ItemCategory.Wombgift ? "Wombgift" : null;
+    /// <summary>
+    /// PoE 1 stash overviews that price stackable or fragment-like items poe.ninja does not list on the exchange. Each is
+    /// routed by name, so a lookup costs at most one request and nothing else walks these overviews.
+    /// </summary>
+    internal static readonly string[] Poe1StashBulkTypes = ["Wombgift", "Invitation", "Vial", "Incubator", "Memory"];
+
+    /// <summary>
+    /// poe.ninja stash overview that prices the item (per item level band where it has bands), or null when it is priced
+    /// on the exchange: wombgifts by category; "Incandescent Invitation", "Vial of Dominance", "Diviner's Incubator" and
+    /// "Alva's Memory" by name.
+    /// </summary>
+    internal static string? StashOverviewType(GameId game, ParsedItem item)
+    {
+        if (game != GameId.Poe1)
+        {
+            return null;
+        }
+
+        if (item.Category == ItemCategory.Wombgift)
+        {
+            return "Wombgift";
+        }
+
+        var name = item.BaseType;
+        if (name.EndsWith(" Invitation", StringComparison.Ordinal))
+        {
+            return "Invitation";
+        }
+
+        if (name.StartsWith("Vial of ", StringComparison.Ordinal))
+        {
+            return "Vial";
+        }
+
+        if (name.EndsWith(" Incubator", StringComparison.Ordinal))
+        {
+            return "Incubator";
+        }
+
+        return name.Contains("'s Memory", StringComparison.Ordinal) ? "Memory" : null;
+    }
 
     /// <summary>
     /// The item's band: the highest "levelRequired" at or below its item level (item level 83 → the 75 band, 84 → 84).
@@ -369,8 +409,18 @@ public sealed class PoeNinjaMarketDataProvider(
             }
         }
 
-        if (game.Game == GameId.Poe1 && _stashCache.TryGetValue(Key(game, league, "Wombgift"), out var stash))
+        if (game.Game != GameId.Poe1)
         {
+            return null;
+        }
+
+        foreach (var type in Poe1StashBulkTypes)
+        {
+            if (!_stashCache.TryGetValue(Key(game, league, type), out var stash))
+            {
+                continue;
+            }
+
             foreach (var line in stash.Lines)
             {
                 if (line.Icon is not null && string.Equals(line.Name, name, StringComparison.OrdinalIgnoreCase))

@@ -411,6 +411,15 @@ public sealed class ItemTextParser : IItemParser
         }
 
         var category = DetectCategory(itemClass, baseType, rarity);
+        var baseTier = ParseTierFromBase(baseType); // read before the base is rewritten below
+
+        // PoE 1 maps copy as "Blight-ravaged Map (Tier 14)" with the area on its own line ("Map Area: Reef"); the trade
+        // site and poe.ninja know them by the full base: "Blight-ravaged Reef Map", "Reef Map", "Blighted Reef Map".
+        // Older copies name the area in the base ("Cemetery Map") with a "Map Tier:" line: those are left as they are.
+        if (category == ItemCategory.Map && baseTier is not null && props.TryGetValue(MapAreaKey, out var mapArea))
+        {
+            baseType = WithMapArea(StripMapTierSuffix(baseType), mapArea);
+        }
 
         // A Forbidden Tome's only free text is flavour (Latin lore), a Chronicle's is a room quote: neither is a modifier.
         if (category is ItemCategory.SanctumResearch or ItemCategory.Temple && modifiers.Count > 0)
@@ -454,7 +463,7 @@ public sealed class ItemTextParser : IItemParser
             Quality = quality,
             GemLevel = gemLevel,
             ImbuedSupport = imbuedSupport,
-            MapTier = mapTier ?? ParseTierFromBase(baseType),
+            MapTier = mapTier ?? baseTier,
             StackSize = stack,
             MaxStackSize = maxStack,
             RequiredLevel = reqLevel,
@@ -957,6 +966,22 @@ public sealed class ItemTextParser : IItemParser
         // "Waystone (Tier 15)" / "Something Map (Tier 16)"
         var idx = baseType.IndexOf("(Tier ", StringComparison.Ordinal);
         return idx >= 0 ? LeadingInt(baseType[(idx + 6)..]) : null;
+    }
+
+    private const string MapAreaKey = "Map Area";
+
+    /// <summary>"Blight-ravaged Map" + "Reef" → "Blight-ravaged Reef Map"; "Map" + "Reef" → "Reef Map". Other bases are kept.</summary>
+    internal static string WithMapArea(string baseType, string area)
+    {
+        const string MapWord = "Map";
+        if (area.Length == 0 || !baseType.EndsWith(MapWord, StringComparison.Ordinal) || baseType.Contains(area, StringComparison.Ordinal)
+            || (baseType.Length > MapWord.Length && baseType[^(MapWord.Length + 1)] != ' '))
+        {
+            return baseType;
+        }
+
+        var prefix = baseType[..^MapWord.Length]; // "" or "Blight-ravaged "
+        return string.Concat(prefix, area, " ", MapWord);
     }
 
     private static string StripMapTierSuffix(string baseType)

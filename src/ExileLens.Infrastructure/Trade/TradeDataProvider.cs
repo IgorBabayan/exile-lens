@@ -15,6 +15,12 @@ namespace ExileLens.Infrastructure.Trade;
 internal sealed record TradeItemData(IReadOnlyDictionary<string, string[]> Uniques, IReadOnlyDictionary<string, TradeTypeVariant> Gems);
 
 /// <summary>
+/// The two compact maps kept from the trade static data: "Currency" group id → icon (price currencies) and item name →
+/// icon for every group (header art of exchange-style items).
+/// </summary>
+internal sealed record StaticIcons(IReadOnlyDictionary<string, string> Currency, IReadOnlyDictionary<string, string> Items);
+
+/// <summary>
 /// League list and trade stat definitions. Stats (~1 MB) are cached on disk per game and refreshed at most
 /// once a day; the cached copy keeps price checks working offline or when the endpoint is rate limited.
 /// </summary>
@@ -22,14 +28,15 @@ public sealed class TradeDataProvider(HttpClient http, RateLimiter limiter, IApp
     : ITradeDataProvider
 {
     private static readonly TimeSpan StatsMaxAge = TimeSpan.FromHours(24);
-    private static readonly TimeSpan CurrencyIconsMaxAge = TimeSpan.FromDays(7);
+    private static readonly TimeSpan StaticIconsMaxAge = TimeSpan.FromDays(7);
     private static readonly TimeSpan UniquesMaxAge = TimeSpan.FromHours(24);
     private static readonly IReadOnlyDictionary<string, string> NoIcons = FrozenDictionary<string, string>.Empty;
     private static readonly IReadOnlyDictionary<string, string[]> NoUniques = FrozenDictionary<string, string[]>.Empty;
     private static readonly IReadOnlyDictionary<string, TradeTypeVariant> NoGems = FrozenDictionary<string, TradeTypeVariant>.Empty;
     private const string ImageHost = "https://web.poecdn.com";
     private readonly ConcurrentDictionary<GameId, Lazy<Task<StatIndex?>>> _stats = new();
-    private readonly ConcurrentDictionary<GameId, Lazy<Task<IReadOnlyDictionary<string, string>>>> _currencyIcons = new();
+    private static readonly StaticIcons NoStaticIcons = new(NoIcons, NoIcons);
+    private readonly ConcurrentDictionary<GameId, Lazy<Task<StaticIcons>>> _staticIcons = new();
     private readonly ConcurrentDictionary<GameId, Lazy<Task<TradeItemData>>> _items = new();
 
     public async Task<IReadOnlyList<LeagueInfo>> GetLeaguesAsync(IGameModule game, CancellationToken cancellationToken)
@@ -106,23 +113,33 @@ public sealed class TradeDataProvider(HttpClient http, RateLimiter limiter, IApp
         }
     }
 
-    public Task<IReadOnlyDictionary<string, string>> GetCurrencyIconsAsync(IGameModule game, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, string>> GetCurrencyIconsAsync(IGameModule game, CancellationToken cancellationToken) =>
+        (await GetStaticIconsAsync(game, cancellationToken).ConfigureAwait(false)).Currency;
+
+    public async Task<IReadOnlyDictionary<string, string>> GetItemIconsAsync(IGameModule game, CancellationToken cancellationToken) =>
+        (await GetStaticIconsAsync(game, cancellationToken).ConfigureAwait(false)).Items;
+
+    /// <summary>Both icon maps come from one static-data download, shared by every caller.</summary>
+    private Task<StaticIcons> GetStaticIconsAsync(IGameModule game, CancellationToken cancellationToken)
     {
-        var lazy = _currencyIcons.GetOrAdd(game.Game, _ => new Lazy<Task<IReadOnlyDictionary<string, string>>>(() => LoadCurrencyIconsAsync(game)));
+        var lazy = _staticIcons.GetOrAdd(game.Game, _ => new Lazy<Task<StaticIcons>>(() => LoadStaticIconsAsync(game)));
         return lazy.Value.WaitAsync(cancellationToken);
     }
 
     /// <summary>
-    /// Only the small id → icon map of the "Currency" group is kept on disk (the full static data is several hundred KB),
-    /// so later starts read a few KB and the endpoint is hit at most once a week.
+    /// Only the compact icon maps are kept on disk (the full static data is several hundred KB), so later starts read a
+    /// few KB and the endpoint is hit at most once a week.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, string>> LoadCurrencyIconsAsync(IGameModule game)
+    private async Task<StaticIcons> LoadStaticIconsAsync(IGameModule game)
     {
-        var cachePath = Path.Combine(paths.CacheDirectory, $"trade-currency-icons-{game.NinjaSegment}.json");
-        if (File.Exists(cachePath) && time.GetUtcNow() - File.GetLastWriteTimeUtc(cachePath) < CurrencyIconsMaxAge
-            && await ReadIconCacheAsync(cachePath).ConfigureAwait(false) is { Count: > 0 } cached)
+        var currencyPath = Path.Combine(paths.CacheDirectory, $"trade-currency-icons-{game.NinjaSegment}.json");
+        var itemsPath = Path.Combine(paths.CacheDirectory, $"trade-item-icons-{game.NinjaSegment}.json");
+        var now = time.GetUtcNow();
+        if (IsFresh(currencyPath, now) && IsFresh(itemsPath, now)
+            && await ReadIconCacheAsync(currencyPath).ConfigureAwait(false) is { Count: > 0 } cachedCurrency
+            && await ReadIconCacheAsync(itemsPath).ConfigureAwait(false) is { Count: > 0 } cachedItems)
         {
-            return cached;
+            return new StaticIcons(cachedCurrency, cachedItems);
         }
 
         try
@@ -136,33 +153,41 @@ public sealed class TradeDataProvider(HttpClient http, RateLimiter limiter, IApp
             {
                 await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
                 using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token).ConfigureAwait(false);
-                var icons = ParseCurrencyIcons(doc.RootElement);
-                if (icons.Count > 0)
+                var currency = ParseCurrencyIcons(doc.RootElement);
+                var items = ParseItemIcons(doc.RootElement);
+                if (currency.Count > 0 || items.Count > 0)
                 {
-                    await WriteIconCacheAsync(cachePath, icons).ConfigureAwait(false);
-                    return icons.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+                    await WriteIconCacheAsync(currencyPath, currency).ConfigureAwait(false);
+                    await WriteIconCacheAsync(itemsPath, items).ConfigureAwait(false);
+                    return new StaticIcons(
+                        currency.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+                        items.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
                 }
             }
             else
             {
-                logger.LogWarning("Trade static data returned {Status}; using cached currency icons if present", (int)response.StatusCode);
+                logger.LogWarning("Trade static data returned {Status}; using cached icons if present", (int)response.StatusCode);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or TradeRateLimitedException or IOException or JsonException)
         {
-            logger.LogWarning(ex, "Trade static data refresh failed; using cached currency icons if present");
+            logger.LogWarning(ex, "Trade static data refresh failed; using cached icons if present");
         }
 
-        // Stale cache beats no icons; an empty result allows a retry on the next request.
-        var stale = File.Exists(cachePath) ? await ReadIconCacheAsync(cachePath).ConfigureAwait(false) : null;
-        if (stale is { Count: > 0 })
+        // Stale cache beats no icons; nothing at all allows a retry on the next request.
+        var staleCurrency = File.Exists(currencyPath) ? await ReadIconCacheAsync(currencyPath).ConfigureAwait(false) : null;
+        var staleItems = File.Exists(itemsPath) ? await ReadIconCacheAsync(itemsPath).ConfigureAwait(false) : null;
+        if (staleCurrency is { Count: > 0 } || staleItems is { Count: > 0 })
         {
-            return stale;
+            return new StaticIcons(staleCurrency ?? NoIcons, staleItems ?? NoIcons);
         }
 
-        _currencyIcons.TryRemove(game.Game, out _);
-        return NoIcons;
+        _staticIcons.TryRemove(game.Game, out _);
+        return NoStaticIcons;
     }
+
+    private static bool IsFresh(string path, DateTimeOffset now) =>
+        File.Exists(path) && now - File.GetLastWriteTimeUtc(path) < StaticIconsMaxAge;
 
     public async Task<IReadOnlyDictionary<string, string[]>> GetUniquesByBaseAsync(IGameModule game, CancellationToken cancellationToken) =>
         (await GetItemDataAsync(game, cancellationToken).ConfigureAwait(false)).Uniques;
@@ -466,7 +491,7 @@ public sealed class TradeDataProvider(HttpClient http, RateLimiter limiter, IApp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            logger.LogDebug(ex, "Cached currency icons unreadable");
+            logger.LogDebug(ex, "Cached static-data icons unreadable");
             return null;
         }
     }
@@ -493,7 +518,7 @@ public sealed class TradeDataProvider(HttpClient http, RateLimiter limiter, IApp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            logger.LogDebug(ex, "Could not cache currency icons on disk");
+            logger.LogDebug(ex, "Could not cache static-data icons on disk");
         }
     }
 
@@ -519,6 +544,39 @@ public sealed class TradeDataProvider(HttpClient http, RateLimiter limiter, IApp
                     && e.TryGetProperty("image", out var imgEl) && imgEl.GetString() is { Length: > 0 } image)
                 {
                     map[id] = image.StartsWith('/') ? ImageHost + image : image;
+                }
+            }
+        }
+
+        return map;
+    }
+
+    /// <summary>
+    /// Item name → icon across every static-data group (currency, fragments, cards, essences, scarabs, omens...). Entries
+    /// without a name or art are skipped; the first art listed for a name is kept.
+    /// </summary>
+    internal static Dictionary<string, string> ParseItemIcons(JsonElement root)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!root.TryGetProperty("result", out var groups) || groups.ValueKind != JsonValueKind.Array)
+        {
+            return map;
+        }
+
+        foreach (var group in groups.EnumerateArray())
+        {
+            if (group.ValueKind != JsonValueKind.Object || !group.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var e in entries.EnumerateArray())
+            {
+                if (e.ValueKind == JsonValueKind.Object
+                    && e.TryGetProperty("text", out var textEl) && textEl.ValueKind == JsonValueKind.String && textEl.GetString() is { Length: > 0 } text
+                    && e.TryGetProperty("image", out var imgEl) && imgEl.ValueKind == JsonValueKind.String && imgEl.GetString() is { Length: > 0 } image)
+                {
+                    map.TryAdd(text, image.StartsWith('/') ? ImageHost + image : image);
                 }
             }
         }
