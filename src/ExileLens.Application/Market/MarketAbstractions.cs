@@ -19,7 +19,15 @@ public sealed record TradeListing(
     DateTimeOffset? Indexed,
     string? ItemSummary,
     string? Icon = null,
-    string? TypeLine = null);
+    string? TypeLine = null,
+    int? StackSize = null)
+{
+    /// <summary>
+    /// Price of one item of the listing. A price note on a stack (divination cards, currency) is for the whole stack, so
+    /// it is divided by the listed stack size; single items keep the listed amount.
+    /// </summary>
+    public decimal UnitAmount => StackSize is { } n && n > 1 ? Amount / n : Amount;
+}
 
 public sealed class TradeRateLimitedException(TimeSpan retryAfter, string policy)
     : Exception($"Trade API rate limit reached for '{policy}'. Retry in {retryAfter.TotalSeconds:0} s.")
@@ -47,6 +55,15 @@ public interface ITradeDataProvider
     /// Trade static-data currency id (e.g. "chaos") to absolute icon URL. Empty when unavailable; never throws for network errors.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> GetCurrencyIconsAsync(IGameModule game, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+    /// <summary>
+    /// Item name (case-insensitive, e.g. "Chaos Orb", "Doedre's Madness", "Gilded Divination Scarab") to absolute icon URL
+    /// for every exchange-style item of the trade static data (currency, fragments, cards, essences, scarabs...). Comes
+    /// from the same download and disk cache as <see cref="GetCurrencyIconsAsync"/>. Empty when unavailable; never throws
+    /// for network errors.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetItemIconsAsync(IGameModule game, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
 
     /// <summary>
