@@ -170,10 +170,12 @@ public sealed class PriceCheckService : IPriceEstimationService
     }
 
     /// <summary>
-    /// Divination cards are bulk priced from poe.ninja, whose exchange overview lists only the cards traded on the currency
-    /// exchange. Any other card ("Doedre's Madness") is still a normal trade item: it is searched there instead.
+    /// Bulk items are priced from poe.ninja, which lists only part of what trades in bulk: the exchange overviews miss
+    /// many divination cards ("Doedre's Madness"), league items such as Enshrouding Crystals and Threads, and whole
+    /// categories in some leagues (astrolabes). Every one of them is still a normal trade item, so a bulk item poe.ninja
+    /// does not list is searched on the trade site instead of being left without a price.
     /// </summary>
-    internal static bool HasTradeFallback(ParsedItem item) => item.Category == ItemCategory.DivinationCard;
+    internal static bool HasTradeFallback(PriceCheckSession session) => session.UsesBulkPricing && session.Item.BaseType.Length > 0;
 
     private async Task LoadGemVariantsAsync(IGameModule game, CancellationToken cancellationToken)
     {
@@ -355,9 +357,9 @@ public sealed class PriceCheckService : IPriceEstimationService
             if (session.UsesBulkPricing)
             {
                 var bulk = await _market.GetBulkPriceAsync(session.Game, session.League, session.Item, session.ValuationCurrency, cancellationToken).ConfigureAwait(false);
-                if (bulk is null && HasTradeFallback(session.Item))
+                if (bulk is null && HasTradeFallback(session))
                 {
-                    // Not listed in the aggregated market data: priced from trade listings like any single item.
+                    // Not listed in the aggregated market data: priced from trade listings (per item for stacks).
                     (estimate, listings, tradeUrl, fromCache) = await TradeSearchAsync(session, rates, cancellationToken).ConfigureAwait(false);
                 }
                 else

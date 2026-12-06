@@ -1,0 +1,10 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Orb of Remembrance
+--------
+Stack Size: 8/10
+--------
+Randomises the number of Memory Strands on a normal equipment item
+--------
+Right click this item then left click a normal equipment item to apply it.
+Shift click to unstack.

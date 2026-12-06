@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ExileLens.Tests;
 
 /// <summary>
-/// Divination cards missing from poe.ninja's exchange data are priced from trade listings (per card), and the price
+/// Bulk items missing from poe.ninja's exchange data (many divination cards) are priced from trade listings (per item), and the price
 /// check header gets its art before any search: static-data art, the shared card art, or the unique overview art.
 /// </summary>
 [TestClass]
@@ -36,14 +36,6 @@ public sealed class DivinationCardTests
         Assert.AreEqual(1, item.StackSize);
         Assert.AreEqual(9, item.MaxStackSize);
         Assert.IsTrue(Games.Poe1.BulkPricedCategories.Contains(item.Category));
-        Assert.IsTrue(PriceCheckService.HasTradeFallback(item));
-    }
-
-    [TestMethod]
-    public void OnlyDivinationCardsFallBackToTrade()
-    {
-        Assert.IsFalse(PriceCheckService.HasTradeFallback(Fixture.Parse("poe1/runegraft-of-the-bound.txt", GameId.Poe1)));
-        Assert.IsFalse(PriceCheckService.HasTradeFallback(Fixture.Parse("poe2/exalted-orb.txt", GameId.Poe2)));
     }
 
     [TestMethod]
@@ -142,17 +134,30 @@ public sealed class DivinationCardTests
     }
 
     [TestMethod]
-    public async Task OtherBulkItemsMissingFromExchangeDataStayUnpriced()
+    public async Task AnyBulkItemMissingFromExchangeDataIsPricedFromTradeListings()
     {
         var (service, trade, market, paths) = await CreateAsync();
         using (paths)
         {
             market.HasBulkPrice = false;
             var session = service.CreateSession(Fixture.Parse("poe1/runegraft-of-the-bound.txt", GameId.Poe1), Games.Poe1, "Test");
+            Assert.IsTrue(PriceCheckService.HasTradeFallback(session));
             var result = await service.RunAsync(session, CancellationToken.None);
 
-            Assert.AreEqual(0, trade.Searches);
-            Assert.IsFalse(result.Estimate.HasValue);
+            Assert.AreEqual(1, trade.Searches);
+            Assert.AreEqual("Runegraft of the Bound", trade.LastQuery!["query"]!["type"]!.GetValue<string>());
+            Assert.IsTrue(result.Estimate.HasValue);
+        }
+    }
+
+    [TestMethod]
+    public async Task SingleItemsNeverUseTheBulkFallback()
+    {
+        var (service, _, _, paths) = await CreateAsync();
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe1/rare-gloves.txt", GameId.Poe1), Games.Poe1, "Test");
+            Assert.IsFalse(PriceCheckService.HasTradeFallback(session));
         }
     }
 
