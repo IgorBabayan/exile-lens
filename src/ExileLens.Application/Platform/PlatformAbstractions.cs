@@ -116,6 +116,16 @@ public enum HotkeyAction
     PriceCheck,
     MapCheck,
     CloseOverlay,
+
+    /// <summary>Opens the hovered item's page on the wiki or poedb (see <c>GeneralSettings.ReferenceSite</c>).</summary>
+    WikiLookup,
+}
+
+/// <summary>Opens web pages in the user's default browser.</summary>
+public interface IUrlLauncher
+{
+    /// <summary>Opens an absolute http(s) URL; false when it was refused or could not be opened.</summary>
+    bool Open(string url);
 }
 
 public sealed class HotkeyPressedEventArgs(KeyChord chord) : EventArgs

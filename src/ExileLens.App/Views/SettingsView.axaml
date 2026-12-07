@@ -42,6 +42,8 @@
           <StackPanel Classes="row">
             <TextBlock Classes="label" Text="Language" />
             <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" />
+            <TextBlock Text="Restart Exile Lens to apply" Classes="caption" VerticalAlignment="Center"
+                       IsVisible="{Binding LanguageNeedsRestart}" />
           </StackPanel>
           <ToggleSwitch IsChecked="{Binding StartWithSystem}" OnContent="Start with the operating system" OffContent="Start with the operating system" />
           <TextBlock Text="{Binding AutoStartNote}" Classes="caption" IsVisible="{Binding AutoStartNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -177,6 +179,18 @@
             <TextBox Classes="shortcut" Text="{Binding MapCheckHotkey}" Width="200" IsReadOnly="True" />
           </StackPanel>
           <StackPanel Classes="row">
+            <TextBlock Classes="label" Text="Wiki lookup" />
+            <TextBox Classes="shortcut" Text="{Binding WikiLookupHotkey}" Width="200" IsReadOnly="True" />
+          </StackPanel>
+          <StackPanel Classes="row">
+            <TextBlock Classes="label" Text="Wiki lookup opens" />
+            <ComboBox ItemsSource="{Binding ReferenceSites}" SelectedItem="{Binding ReferenceSite}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReferenceSiteOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Classes="row">
             <TextBlock Classes="label" Text="Close overlay" />
             <TextBox Classes="shortcut" Text="{Binding CloseOverlayHotkey}" Width="200" IsReadOnly="True" />
             <Button Content="Reset to defaults" Command="{Binding ResetShortcutsCommand}" />
@@ -290,6 +304,45 @@
           <StackPanel Classes="row">
             <TextBlock Classes="label" Text="poe.ninja proxy (optional)" />
             <TextBox Text="{Binding NinjaBaseUrl}" Width="320" PlaceholderText="https://poe.ninja" />
+          </StackPanel>
+          <ToggleSwitch IsChecked="{Binding SendFailedPriceChecks}" OnContent="Report failed price checks to the developer" OffContent="Report failed price checks to the developer" />
+          <TextBlock Classes="caption" TextWrapping="Wrap"
+                     Text="When market data is unavailable or no listings are found, the copied item text, game and league are sent so pricing can be improved. Each item is sent once, at most 20 an hour." />
+        </StackPanel>
+      </Border>
+
+      <!-- Trade whispers -->
+      <Border x:Name="SectionWhispers" Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Trade whispers" Classes="subtitle" />
+          <TextBlock Classes="caption" TextWrapping="Wrap"
+                     Text="Buyers' whispers from the trade site are read from the game's log (Client.txt) and shown as a small window with Invite, Trade, Thanks, Kick, Busy and Sold buttons. Nothing is sent until you click one." />
+          <ToggleSwitch IsChecked="{Binding WhispersEnabled}" OnContent="Show trade requests" OffContent="Show trade requests" />
+          <TextBlock Text="{Binding WhisperStatus}" Classes="caption" TextWrapping="Wrap" />
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Path of Exile log" />
+            <TextBox Text="{Binding Poe1LogPath, UpdateSourceTrigger=LostFocus}" Width="420" PlaceholderText="Found automatically" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Path of Exile 2 log" />
+            <TextBox Text="{Binding Poe2LogPath, UpdateSourceTrigger=LostFocus}" Width="420" PlaceholderText="Found automatically" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Thanks message" />
+            <TextBox Text="{Binding ThanksMessage, UpdateSourceTrigger=LostFocus}" Width="300" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Sold message" />
+            <TextBox Text="{Binding SoldMessage, UpdateSourceTrigger=LostFocus}" Width="300" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Busy message" />
+            <TextBox Text="{Binding BusyMessage, UpdateSourceTrigger=LostFocus}" Width="300" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Drop requests after" />
+            <NumericUpDown Value="{Binding WhisperExpireMinutes}" Minimum="1" Maximum="60" Increment="1" Width="130" FormatString="0" />
+            <TextBlock Text="minutes" Classes="secondary" VerticalAlignment="Center" />
           </StackPanel>
         </StackPanel>
       </Border>

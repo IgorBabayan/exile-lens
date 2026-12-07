@@ -1,0 +1,15 @@
+// Performance budgets checked by CI (ci.yml, "benchmarks" job): bytes allocated and mean time per operation.
+// Allocations are deterministic: about 25% above a local run. Time varies on shared runners: about 10x a local run,
+// so only real regressions fail. Every [Benchmark] needs an entry here, and every entry a benchmark.
+{
+  "AnalysisBenchmarks.AnalyzeWaystone": { "maxAllocatedBytes": 4600, "maxMeanMicroseconds": 90 },
+  "AnalysisBenchmarks.Disenchant": { "maxAllocatedBytes": 600, "maxMeanMicroseconds": 15 },
+  "AnalysisBenchmarks.ResolveStat": { "maxAllocatedBytes": 200, "maxMeanMicroseconds": 3 },
+  "MapSearchBenchmarks.BuildStashSearch": { "maxAllocatedBytes": 175000, "maxMeanMicroseconds": 5000 },
+  "ParserBenchmarks.ParseAdvancedRare": { "maxAllocatedBytes": 14300, "maxMeanMicroseconds": 210 },
+  "ParserBenchmarks.ParseWaystone": { "maxAllocatedBytes": 8800, "maxMeanMicroseconds": 105 },
+  "TradeQueryBenchmarks.CreateFiltersWithTotals": { "maxAllocatedBytes": 4300, "maxMeanMicroseconds": 55 },
+  "TradeQueryBenchmarks.BuildQuery": { "maxAllocatedBytes": 7000, "maxMeanMicroseconds": 35 },
+  "WhisperBenchmarks.IgnoreLine": { "maxAllocatedBytes": 0, "maxMeanMicroseconds": 1 },
+  "WhisperBenchmarks.ParseTradeWhisper": { "maxAllocatedBytes": 1100, "maxMeanMicroseconds": 12 }
+}

@@ -33,7 +33,7 @@ public sealed class SettingsNavigationTests
     {
         var all = SettingsSections.All;
 
-        Assert.AreEqual(9, all.Count);
+        Assert.AreEqual(10, all.Count);
         Assert.AreEqual(all.Count, all.Select(s => s.Key).Distinct(StringComparer.Ordinal).Count());
         Assert.AreEqual(all.Count, all.Select(s => s.Title).Distinct(StringComparer.Ordinal).Count());
         foreach (var section in all)

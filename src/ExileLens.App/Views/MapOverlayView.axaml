@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:ExileLens.App.Localization"
              xmlns:vm="using:ExileLens.App.ViewModels"
              x:Class="ExileLens.App.Views.MapOverlayView"
              x:DataType="vm:MapOverlayViewModel">
@@ -7,11 +8,11 @@
     <!-- Header (drag handle) -->
     <Grid Classes="drag-handle" Background="Transparent" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,12">
       <Path Grid.Column="0" Classes="icon" Data="{StaticResource IconMap}" Stroke="{DynamicResource AccentBrush}" />
-      <TextBlock Grid.Column="1" Text="Map analysis" Margin="10,0,0,0" FontSize="14" VerticalAlignment="Center" />
-      <ToggleButton Grid.Column="2" Classes="icon" IsChecked="{Binding IsPinned}" ToolTip.Tip="Pin overlay">
+      <TextBlock Grid.Column="1" Text="{loc:Tr map.title}" Margin="10,0,0,0" FontSize="14" VerticalAlignment="Center" />
+      <ToggleButton Grid.Column="2" Classes="icon" IsChecked="{Binding IsPinned}" ToolTip.Tip="{loc:Tr common.pin}">
         <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconPin}" />
       </ToggleButton>
-      <Button Grid.Column="3" Classes="icon" Command="{Binding CloseCommand}" ToolTip.Tip="Close (Esc)">
+      <Button Grid.Column="3" Classes="icon" Command="{Binding CloseCommand}" ToolTip.Tip="{loc:Tr common.close}">
         <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconClose}" />
       </Button>
     </Grid>
@@ -77,7 +78,7 @@
     </ItemsControl>
 
     <StackPanel IsVisible="{Binding HasCombinations}" Margin="0,8,0,0" Spacing="4">
-      <TextBlock Text="Dangerous combinations" Classes="secondary" />
+      <TextBlock Text="{loc:Tr map.combinations}" Classes="secondary" />
       <ItemsControl ItemsSource="{Binding Combinations}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="x:String">
@@ -92,6 +93,6 @@
       <Path Classes="icon" Width="14" Height="14" Data="{Binding OverallIcon}" Stroke="{Binding OverallBrush}" />
       <TextBlock Text="{Binding Verdict}" Foreground="{Binding OverallBrush}" TextWrapping="Wrap" MaxWidth="380" />
     </StackPanel>
-    <TextBlock Text="Esc to close · click a modifier to change its classification" Classes="caption" Margin="0,10,0,0" />
+    <TextBlock Text="{loc:Tr map.footer}" Classes="caption" Margin="0,10,0,0" />
   </StackPanel>
 </UserControl>

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Settings;
 using ExileLens.Core.Items;
 using ExileLens.Core.Maps;
@@ -57,6 +58,16 @@ public sealed class DangerPalette(ISettingsService settings)
             ? brush
             : Brushes.Gray;
     }
+
+    /// <summary>Level name in the UI language, for the in-game overlays. <see cref="Label"/> stays English: the Map
+    /// Modifiers page filters by it.</summary>
+    public static string LocalizedLabel(DangerLevel level) => level switch
+    {
+        DangerLevel.Safe => Loc.T(Texts.DangerSafe),
+        DangerLevel.Warning => Loc.T(Texts.DangerWarning),
+        DangerLevel.Dangerous => Loc.T(Texts.DangerDangerous),
+        _ => Loc.T(Texts.DangerUnclassified),
+    };
 
     public static string Label(DangerLevel level) => level switch
     {

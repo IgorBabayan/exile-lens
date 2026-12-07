@@ -69,6 +69,12 @@ public sealed class SearchFilter
     /// <summary>Mercenary support tier as copied ("(Tier: 2)"), or a temple room's tier; the search accepts this tier or better.</summary>
     public int? Tier { get; init; }
 
+    /// <summary>
+    /// Trade-site total summed over several lines ("+# total maximum Life", "+#% total Elemental Resistance"). It has no
+    /// modifier kind of its own; <see cref="RolledValue"/> is the item's total.
+    /// </summary>
+    public bool IsPseudo { get; init; }
+
     private List<SearchFilter>? _extra;
 
     /// <summary>
@@ -94,7 +100,9 @@ public sealed record TradeFilterLayout(
     string? FoulbornGroup = null,
     string? SynthesisedGroup = null,
     string? ImbuedGroup = null,
-    string? AreaLevelGroup = null);
+    string? AreaLevelGroup = null,
+    double PseudoLifePerStrength = 0,
+    double PseudoManaPerIntelligence = 0);
 
 public interface ITradeQueryBuilder
 {
@@ -186,6 +194,12 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
             var mods = item.Modifiers;
             var slots = item.HasAdvancedAffixInfo ? SlotsByLine(item) : null;
 
+            // Rare and magic gear is priced by its totals: they come first, and the lines they stand in for are left off.
+            var covered = !isUnique && item.Category is ItemCategory.Equipment or ItemCategory.Jewel
+                ? AddPseudoFilters(filters, mods, stats, options)
+                : PseudoStats.Part.None;
+            List<SearchFilter>? coveredRows = null;
+
             // Advanced copy: lines under one affix header share an AffixGroup. A hybrid affix (two stats under one
             // header) becomes one row; the simple copy carries no grouping, so its lines stay separate.
             SearchFilter? affixHead = null;
@@ -231,18 +245,37 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
                         || (!isUnique && options.EnableModifiersByDefault && mod.Kind != ModifierKind.Enchant),
                 };
 
+                var isCovered = covered != PseudoStats.Part.None && lineCount == 1 && IsCovered(mod, covered);
                 if (item.HasAdvancedAffixInfo && affixHead is not null && mod.AffixGroup == affixHeadGroup)
                 {
                     affixHead.AddExtra(filter);
+
+                    // A hybrid row is left off only when every one of its lines is part of a searched total.
+                    if (!isCovered)
+                    {
+                        coveredRows?.Remove(affixHead);
+                    }
                 }
                 else
                 {
                     filters.Add(filter);
                     affixHead = filter;
                     affixHeadGroup = mod.AffixGroup;
+                    if (isCovered && filter.Enabled && !IsSignatureModifier(item, mods, i, lineCount))
+                    {
+                        (coveredRows ??= new List<SearchFilter>(4)).Add(filter);
+                    }
                 }
 
                 i += lineCount;
+            }
+
+            if (coveredRows is not null)
+            {
+                foreach (var row in coveredRows)
+                {
+                    row.Enabled = false;
+                }
             }
         }
 
@@ -313,6 +346,63 @@ public sealed class TradeQueryBuilder : ITradeQueryBuilder
         });
 
         return filters;
+    }
+
+    /// <summary>
+    /// Adds the trade-site totals of a non-unique item ("+# total maximum Life", "+#% total Elemental Resistance", ...) that
+    /// the stat data knows, and returns the parts the searched ones cover. Totals that only repeat a single line
+    /// (per-element resistances, attributes) are listed when two or more lines add up, unticked.
+    /// </summary>
+    private static PseudoStats.Part AddPseudoFilters(List<SearchFilter> filters, IReadOnlyList<ItemModifier> mods, StatIndex stats, TradeQueryOptions options)
+    {
+        var totals = PseudoStats.Totals.Of(mods);
+        if (totals.IsEmpty)
+        {
+            return PseudoStats.Part.None;
+        }
+
+        var covered = PseudoStats.Part.None;
+        foreach (var rule in PseudoStats.Rules)
+        {
+            if ((rule.Required != PseudoStats.Part.None ? !totals.Has(rule.Required) : totals.Sources(rule.Parts) < rule.MinSources)
+                || !stats.TryResolve("pseudo", rule.Pattern, preferLocal: false, out var stat) || stat.Negated)
+            {
+                continue;
+            }
+
+            var value = PseudoStats.Value(rule, totals, options.Layout);
+            if (value <= 0)
+            {
+                continue;
+            }
+
+            var searched = rule.Searched && options.EnableModifiersByDefault;
+            if (searched)
+            {
+                covered |= rule.Covers;
+            }
+
+            filters.Add(new SearchFilter
+            {
+                Key = rule.Key,
+                Kind = FilterKind.Stat,
+                Label = PseudoStats.FormatLabel(rule.Label, value),
+                StatId = stat.Id,
+                RolledValue = value,
+                Min = RoundMin(value, options.ModifierMinPercent),
+                IsPseudo = true,
+                Enabled = searched,
+            });
+        }
+
+        return covered;
+    }
+
+    /// <summary>A line whose every part is summed into a searched total (a fire-and-chaos line needs both totals).</summary>
+    private static bool IsCovered(ItemModifier mod, PseudoStats.Part covered)
+    {
+        var parts = PseudoStats.PartsOf(mod);
+        return parts != PseudoStats.Part.None && (parts & covered) == parts;
     }
 
     /// <summary>

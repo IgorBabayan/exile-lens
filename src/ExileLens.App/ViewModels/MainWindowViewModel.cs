@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ExileLens.Application.Localization;
 
 namespace ExileLens.App.ViewModels;
 
@@ -85,15 +86,15 @@ public sealed class MainWindowViewModel : ObservableObject
             sections[i] = new NavItem(section.Title, null, settings, section);
         }
 
-        _settingsItem = new NavItem("Settings", "IconSettings", settings, children: sections);
+        _settingsItem = new NavItem(Loc.T(Texts.NavSettings), "IconSettings", settings, children: sections);
         _settingsItem.PropertyChanged += OnNavItemPropertyChanged;
         NavItems =
         [
-            new NavItem("Overview", "IconOverview", overview),
-            new NavItem("Price Check", "IconSearch", priceCheck),
-            new NavItem("Map Modifiers", "IconMap", mapModifiers),
-            new NavItem("Disenchantment", "IconSparkle", disenchantment),
-            new NavItem("History", "IconHistory", history),
+            new NavItem(Loc.T(Texts.NavOverview), "IconOverview", overview),
+            new NavItem(Loc.T(Texts.NavPriceCheck), "IconSearch", priceCheck),
+            new NavItem(Loc.T(Texts.NavMapModifiers), "IconMap", mapModifiers),
+            new NavItem(Loc.T(Texts.NavDisenchantment), "IconSparkle", disenchantment),
+            new NavItem(Loc.T(Texts.NavHistory), "IconHistory", history),
             _settingsItem,
         ];
         _selected = NavItems[0];

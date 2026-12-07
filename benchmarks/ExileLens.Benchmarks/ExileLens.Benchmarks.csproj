@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ExileLens.Core\ExileLens.Core.csproj" />
+    <ProjectReference Include="..\..\src\ExileLens.Game.Poe1\ExileLens.Game.Poe1.csproj" />
     <ProjectReference Include="..\..\src\ExileLens.Game.Poe2\ExileLens.Game.Poe2.csproj" />
   </ItemGroup>
   <ItemGroup>

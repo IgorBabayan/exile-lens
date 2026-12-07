@@ -1,7 +1,9 @@
 using ExileLens.Application.Market;
+using ExileLens.Application.Reporting;
 using ExileLens.Application.Updates;
 using ExileLens.Infrastructure.Http;
 using ExileLens.Infrastructure.Market;
+using ExileLens.Infrastructure.Reporting;
 using ExileLens.Infrastructure.Trade;
 using ExileLens.Infrastructure.Updates;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ITradeDataProvider, TradeDataProvider>();
         services.AddSingleton<IMarketDataProvider, PoeNinjaMarketDataProvider>();
         services.AddSingleton<IUpdateService, GitHubUpdateService>();
+        services.AddSingleton<IFailedPriceCheckSender, HttpFailedPriceCheckSender>();
         return services;
     }
 }

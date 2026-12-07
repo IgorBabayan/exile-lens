@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using ExileLens.Application.Localization;
 using ExileLens.Core.Economy;
 
 namespace ExileLens.App.ViewModels;
@@ -42,25 +43,25 @@ internal static class Formatting
     {
         if (at == DateTimeOffset.MinValue)
         {
-            return "unknown";
+            return Loc.T(Texts.AgeUnknown);
         }
 
         var age = now - at;
         return age.TotalSeconds switch
         {
-            < 60 => "just now",
-            < 3600 => $"{(int)age.TotalMinutes} min ago",
-            < 86400 => $"{(int)age.TotalHours} h ago",
-            _ => $"{(int)age.TotalDays} d ago",
+            < 60 => Loc.T(Texts.AgeJustNow),
+            < 3600 => Loc.F(Texts.AgeMinutes, (int)age.TotalMinutes),
+            < 86400 => Loc.F(Texts.AgeHours, (int)age.TotalHours),
+            _ => Loc.F(Texts.AgeDays, (int)age.TotalDays),
         };
     }
 
     public static string Confidence(EstimateConfidence c) => c switch
     {
-        EstimateConfidence.High => "High confidence",
-        EstimateConfidence.Medium => "Medium confidence",
-        EstimateConfidence.Low => "Low confidence",
-        _ => "No estimate",
+        EstimateConfidence.High => Loc.T(Texts.ConfidenceHigh),
+        EstimateConfidence.Medium => Loc.T(Texts.ConfidenceMedium),
+        EstimateConfidence.Low => Loc.T(Texts.ConfidenceLow),
+        _ => Loc.T(Texts.ConfidenceNone),
     };
 
     public static bool TryParseDouble(string? text, out double? value)
@@ -82,13 +83,22 @@ internal static class Formatting
 
     public static string? Format(double? value) => value?.ToString("0.##", CultureInfo.InvariantCulture);
 
-    public static void OpenUrl(string url)
+    /// <summary>Opens an absolute http(s) URL in the default browser; false when refused or the shell failed.</summary>
+    public static bool OpenUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            return;
+            return false;
         }
 
-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException)
+        {
+            return false;
+        }
     }
 }

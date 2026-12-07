@@ -33,7 +33,11 @@ public sealed class Poe2GameModule(IAppPaths paths) : IGameModule
         SocketKey: "rune_sockets",
         LinksKey: null,
         MapGroup: "map_filters",
-        MapTierKey: "map_tier");
+        MapTierKey: "map_tier",
+
+        // The trade site's "total maximum Life/Mana" add what attributes grant: 2 life per Strength, 2 mana per Intelligence.
+        PseudoLifePerStrength: 2,
+        PseudoManaPerIntelligence: 2);
 
     public string DefaultValuationCurrency => "Exalted Orb";
 

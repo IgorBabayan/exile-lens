@@ -12,11 +12,13 @@ using ExileLens.App.Views;
 using ExileLens.Application.Capture;
 using ExileLens.Application.Games;
 using ExileLens.Application.History;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
 using ExileLens.Application.Platform;
 using ExileLens.Application.Pricing;
 using ExileLens.Application.Settings;
+using ExileLens.Application.Whispers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -47,6 +49,9 @@ public sealed partial class App : Avalonia.Application
 
         // Settings are tiny and needed to style the first frame; everything else loads after the window shows.
         settings.LoadAsync().GetAwaiter().GetResult();
+
+        // Before any view or view model reads a string: the language applies for the whole session.
+        Loc.Use(settings.Current.General.Language);
         ApplyAppearance(settings.Current);
         settings.Changed += (_, _) => Dispatcher.UIThread.Post(() => ApplyAppearance(settings.Current));
 
@@ -87,6 +92,8 @@ public sealed partial class App : Avalonia.Application
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 services.GetRequiredService<GameActionCoordinator>().Start();
+                services.GetRequiredService<TradeToastService>().Start();
+                services.GetRequiredService<ITradeWhisperService>().Start();
                 services.GetRequiredService<MainWindowViewModel>().OnServicesReady();
                 _tray?.Refresh();
             });
@@ -130,6 +137,9 @@ public sealed partial class App : Avalonia.Application
                 break;
             case "close":
                 coordinator.Trigger(HotkeyAction.CloseOverlay);
+                break;
+            case "wiki":
+                coordinator.Trigger(HotkeyAction.WikiLookup);
                 break;
             default:
                 ShowMainWindow(window);

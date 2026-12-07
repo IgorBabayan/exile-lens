@@ -18,12 +18,13 @@ public static class SettingsSections
     public static readonly SettingsSection Shortcuts = new("Shortcuts", "Keyboard shortcuts");
     public static readonly SettingsSection Chat = new("Chat", "Chat");
     public static readonly SettingsSection Trade = new("Trade", "Trade");
+    public static readonly SettingsSection Whispers = new("Whispers", "Trade whispers");
     public static readonly SettingsSection MapModifiers = new("MapModifiers", "Map modifiers");
     public static readonly SettingsSection Disenchantment = new("Disenchantment", "Disenchantment");
     public static readonly SettingsSection Updates = new("Updates", "Updates");
 
     public static IReadOnlyList<SettingsSection> All { get; } =
-        [General, Appearance, Leagues, Shortcuts, Chat, Trade, MapModifiers, Disenchantment, Updates];
+        [General, Appearance, Leagues, Shortcuts, Chat, Trade, Whispers, MapModifiers, Disenchantment, Updates];
 
     /// <summary>
     /// Vertical scroll offset that puts a section's top edge <paramref name="inset"/> below the top of the viewport,

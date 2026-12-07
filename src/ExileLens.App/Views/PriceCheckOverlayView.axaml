@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:ExileLens.App.Localization"
              xmlns:vm="using:ExileLens.App.ViewModels"
              xmlns:views="using:ExileLens.App.Views"
              x:Class="ExileLens.App.Views.PriceCheckOverlayView"
@@ -95,18 +96,18 @@
     <!-- Header (drag handle: pressing anywhere except the buttons moves the overlay) -->
     <Grid Classes="drag-handle" Background="Transparent" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,12">
       <Path Grid.Column="0" Classes="icon" Data="{StaticResource IconSearch}" Stroke="{DynamicResource AccentBrush}" />
-      <TextBlock Grid.Column="1" Text="Price check" Margin="10,0,0,0" FontSize="14" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Text="{loc:Tr price.title}" Margin="10,0,0,0" FontSize="14" VerticalAlignment="Center" />
       <TextBlock Grid.Column="2" Text="{Binding GameLabel}" Classes="caption" VerticalAlignment="Center" Margin="0,0,6,0" />
-      <Button Grid.Column="3" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh results">
+      <Button Grid.Column="3" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="{loc:Tr price.refresh}">
         <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconRefresh}" />
       </Button>
-      <Button Grid.Column="4" Classes="icon" Command="{Binding CopyPriceCommand}" ToolTip.Tip="Copy estimated price">
+      <Button Grid.Column="4" Classes="icon" Command="{Binding CopyPriceCommand}" ToolTip.Tip="{loc:Tr price.copy}">
         <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconCopy}" />
       </Button>
-      <ToggleButton Grid.Column="5" Classes="icon" IsChecked="{Binding IsPinned}" ToolTip.Tip="Pin overlay" IsVisible="{Binding ShowWindowControls}">
+      <ToggleButton Grid.Column="5" Classes="icon" IsChecked="{Binding IsPinned}" ToolTip.Tip="{loc:Tr common.pin}" IsVisible="{Binding ShowWindowControls}">
         <Path Classes="icon" Width="14" Height="14" Data="{StaticResource IconPin}" />
       </ToggleButton>
-      <Button Grid.Column="6" Classes="icon" Command="{Binding CloseCommand}" ToolTip.Tip="Close (Esc)" IsVisible="{Binding ShowWindowControls}">
+      <Button Grid.Column="6" Classes="icon" Command="{Binding CloseCommand}" ToolTip.Tip="{loc:Tr common.close}" IsVisible="{Binding ShowWindowControls}">
         <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconClose}" />
       </Button>
     </Grid>
@@ -133,9 +134,9 @@
 
     <!-- Unidentified unique: ask which unique it is; the search starts after the pick. -->
     <StackPanel IsVisible="{Binding IsChoosingUnique}" Spacing="6">
-      <TextBlock Text="Which unique is this?" Classes="section" />
+      <TextBlock Text="{loc:Tr price.whichUnique}" Classes="section" />
       <TextBlock Classes="caption" TextWrapping="Wrap"
-                 Text="The item is unidentified, so its name is unknown. Pick the unique to price it." />
+                 Text="{loc:Tr price.whichUniqueHelp}" />
       <StackPanel IsVisible="{Binding IsLoadingUniques}" Spacing="6" Margin="0,4,0,2">
         <Border Classes="skeleton" Height="42" />
         <Border Classes="skeleton" Height="42" />
@@ -166,8 +167,8 @@
         </ItemsControl>
       </ScrollViewer>
       <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,6,0,0"
-              Command="{Binding SkipUniqueChoiceCommand}" ToolTip.Tip="Search every unique on this base">
-        <TextBlock Text="Any unique on this base" Classes="secondary" />
+              Command="{Binding SkipUniqueChoiceCommand}" ToolTip.Tip="{loc:Tr price.anyUniqueTip}">
+        <TextBlock Text="{loc:Tr price.anyUnique}" Classes="secondary" />
       </Button>
     </StackPanel>
 
@@ -175,11 +176,11 @@
     <!-- Estimated market value -->
     <Border Classes="card" Padding="14,12">
       <StackPanel Spacing="4">
-        <TextBlock Text="Estimated market value" Classes="secondary" />
+        <TextBlock Text="{loc:Tr price.estimated}" Classes="secondary" />
         <StackPanel IsVisible="{Binding ShowsPricePlaceholder}" Spacing="6" Margin="0,4,0,2">
           <Border Classes="skeleton" Width="160" Height="22" HorizontalAlignment="Left" />
           <Border Classes="skeleton" Width="230" Height="12" HorizontalAlignment="Left" />
-          <TextBlock Text="Searching the market in a moment — press refresh to search now." Classes="caption" TextWrapping="Wrap"
+          <TextBlock Text="{loc:Tr price.searchSoon}" Classes="caption" TextWrapping="Wrap"
                      IsVisible="{Binding IsWaitingToSearch}" />
         </StackPanel>
         <StackPanel IsVisible="{Binding !ShowsPricePlaceholder}" Spacing="3">
@@ -191,13 +192,21 @@
                    RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="{Binding PriceCurrency}"
                    IsVisible="{Binding PriceCurrencyIcon, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
-          <TextBlock Text="Unavailable" FontSize="18" FontWeight="Medium" Classes="secondary" IsVisible="{Binding !HasPrice}" />
+          <TextBlock Text="{loc:Tr price.unavailable}" FontSize="18" FontWeight="Medium" Classes="secondary" IsVisible="{Binding !HasPrice}" />
           <TextBlock Text="{Binding PriceDetail}" Classes="secondary" TextWrapping="Wrap" />
+          <!-- poe.ninja price movement of exchange-priced items: sparkline, change and window. -->
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTrend}"
+                      ToolTip.Tip="{loc:Tr price.trendTip}">
+            <Polyline Points="{Binding TrendPoints}" Stroke="{Binding TrendBrush}" StrokeThickness="1.5" StrokeJoin="Round"
+                      Width="64" Height="18" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TrendText}" Foreground="{Binding TrendBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TrendPeriod}" Classes="caption" VerticalAlignment="Center" />
+          </StackPanel>
           <TextBlock Text="{Binding Error}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
                      IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Text="{Binding PriceNote}" Classes="caption" TextWrapping="Wrap"
                      IsVisible="{Binding PriceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <TextBlock Text="Filters changed — searching when you stop editing…" Classes="caption" TextWrapping="Wrap"
+          <TextBlock Text="{loc:Tr price.filtersChanged}" Classes="caption" TextWrapping="Wrap"
                      Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsSearchPending}" />
         </StackPanel>
       </StackPanel>
@@ -205,6 +214,15 @@
 
     <!-- Modifier filters -->
     <TextBlock Text="{Binding StatSectionTitle}" Classes="section" IsVisible="{Binding HasStatFilters}" />
+    <!-- Roll range: every modifier minimum as a share of its roll, for all rows at once (search similar items). -->
+    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4" IsVisible="{Binding HasRollRange}"
+          ToolTip.Tip="{loc:Tr price.rollRangeTip}">
+      <TextBlock Text="{loc:Tr price.rollRange}" Classes="secondary" VerticalAlignment="Center" />
+      <Slider Grid.Column="1" Value="{Binding RollPercent}" Minimum="50" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+              Margin="10,0" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="2" Text="{Binding RollPercentText}" Classes="secondary" MinWidth="36" TextAlignment="Right"
+                 VerticalAlignment="Center" />
+    </Grid>
     <ItemsControl ItemsSource="{Binding StatFilters}" IsVisible="{Binding HasStatFilters}">
       <ItemsControl.ItemTemplate>
         <views:FilterRowTemplateSelector>
@@ -222,7 +240,7 @@
                   </TextBlock>
                 </CheckBox>
                 <TextBox Grid.Column="1" Text="{Binding MinText}" Width="58" MinHeight="26" Padding="6,3" FontSize="12"
-                         PlaceholderText="min" IsEnabled="{Binding Enabled}" IsVisible="{Binding HasMinBox}" ToolTip.Tip="Minimum value" />
+                         PlaceholderText="{loc:Tr common.min}" IsEnabled="{Binding Enabled}" IsVisible="{Binding HasMinBox}" ToolTip.Tip="{loc:Tr common.minTip}" />
               </Grid>
             </DataTemplate>
           </views:FilterRowTemplateSelector.SingleLine>
@@ -248,7 +266,7 @@
                         <!-- Compact box so the lines read as one block (no blank gap between them). -->
                         <TextBox Grid.Column="1" Text="{Binding MinText}" Width="58" MinHeight="22" Padding="6,1" FontSize="12"
                                  Margin="6,1,0,1" VerticalAlignment="Center"
-                                 PlaceholderText="min" IsVisible="{Binding HasMinBox}" ToolTip.Tip="Minimum value"
+                                 PlaceholderText="{loc:Tr common.min}" IsVisible="{Binding HasMinBox}" ToolTip.Tip="{loc:Tr common.minTip}"
                                  IsEnabled="{Binding $parent[ItemsControl].((vm:FilterItemViewModel)DataContext).Enabled, FallbackValue=True}" />
                       </Grid>
                     </DataTemplate>
@@ -266,7 +284,7 @@
                   <Grid ColumnDefinitions="20,*">
                     <ToggleButton Classes="merc-expand" Theme="{StaticResource ExileExpanderHeader}" Padding="2,4"
                                   IsChecked="{Binding IsExpanded}" IsVisible="{Binding HasSupports}"
-                                  VerticalAlignment="Center" ToolTip.Tip="Show or hide linked supports">
+                                  VerticalAlignment="Center" ToolTip.Tip="{loc:Tr price.linkedSupportsTip}">
                       <Path Data="{DynamicResource IconChevron}" Width="10" Height="10" Stretch="Uniform"
                             Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.8"
                             StrokeLineCap="Round" StrokeJoin="Round" RenderTransformOrigin="50%,50%">
@@ -320,15 +338,15 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Expander Header="Search filters" Margin="0,4,0,0" IsVisible="{Binding HasPropertyFilters}" Padding="0,2,0,0">
+    <Expander Header="{loc:Tr price.searchFilters}" Margin="0,4,0,0" IsVisible="{Binding HasPropertyFilters}" Padding="0,2,0,0">
       <ItemsControl ItemsSource="{Binding PropertyFilters}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterItemViewModel">
             <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
               <CheckBox IsChecked="{Binding Enabled}" Content="{Binding Label}" />
-              <TextBox Grid.Column="1" Text="{Binding MinText}" Width="58" Padding="6,3" FontSize="12" PlaceholderText="min"
+              <TextBox Grid.Column="1" Text="{Binding MinText}" Width="58" Padding="6,3" FontSize="12" PlaceholderText="{loc:Tr common.min}"
                        IsVisible="{Binding HasRange}" IsEnabled="{Binding Enabled}" />
-              <TextBox Grid.Column="2" Text="{Binding MaxText}" Width="58" Padding="6,3" FontSize="12" PlaceholderText="max" Margin="6,0,0,0"
+              <TextBox Grid.Column="2" Text="{Binding MaxText}" Width="58" Padding="6,3" FontSize="12" PlaceholderText="{loc:Tr common.max}" Margin="6,0,0,0"
                        IsVisible="{Binding HasMax}" IsEnabled="{Binding Enabled}" />
             </Grid>
           </DataTemplate>
@@ -339,7 +357,7 @@
     </StackPanel>
   </StackPanel>
 
-    <Expander Grid.Row="1" Header="Market listings" Margin="0,4,0,0" IsExpanded="{Binding ShowListings, Mode=TwoWay}" IsVisible="{Binding HasListings}" Padding="0,2,0,0">
+    <Expander Grid.Row="1" Header="{loc:Tr price.marketListings}" Margin="0,4,0,0" IsExpanded="{Binding ShowListings, Mode=TwoWay}" IsVisible="{Binding HasListings}" Padding="0,2,0,0">
       <!-- Only the listings scroll. Right margin keeps the auto-hide scrollbar off the age column. -->
       <ScrollViewer MaxHeight="340" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <ItemsControl ItemsSource="{Binding Listings}" Margin="0,0,14,0">
@@ -364,7 +382,7 @@
                   <Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="{DynamicResource SafeBrush}" IsVisible="{Binding Online}" VerticalAlignment="Center" />
                   <!-- Seller: opens the pathofexile.com profile when the listing names an account -->
                   <Button Grid.Column="1" Classes="link" HorizontalAlignment="Left" Command="{Binding OpenProfileCommand}"
-                          IsVisible="{Binding HasProfile}" ToolTip.Tip="Open seller profile">
+                          IsVisible="{Binding HasProfile}" ToolTip.Tip="{loc:Tr price.sellerProfile}">
                     <TextBlock Text="{Binding Seller}" Classes="secondary" TextTrimming="CharacterEllipsis" />
                   </Button>
                   <TextBlock Grid.Column="1" Text="{Binding Seller}" Classes="secondary" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasProfile}" />
@@ -406,7 +424,7 @@
     <Button Classes="accent" HorizontalAlignment="Stretch" Margin="0,16,0,0" Command="{Binding OpenTradeCommand}"
             IsVisible="{Binding CanOpenTrade}">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock Text="Open in trade website" Foreground="{DynamicResource OnAccentBrush}" />
+        <TextBlock Text="{loc:Tr price.openTrade}" Foreground="{DynamicResource OnAccentBrush}" />
         <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconExternal}" Stroke="{DynamicResource OnAccentBrush}" />
       </StackPanel>
     </Button>

@@ -3,6 +3,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ExileLens.App.Services;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Settings;
 using ExileLens.Core.Items;
@@ -19,7 +20,7 @@ public sealed partial class MapModifierRowViewModel(MapOverlayViewModel owner, A
     public Geometry? Icon => icon;
     public string? Note => modifier.Note;
     public bool HasNote => !string.IsNullOrWhiteSpace(modifier.Note);
-    public string Tooltip => $"{DangerPalette.Label(modifier.Level)} — click to change";
+    public string Tooltip => Loc.F(Texts.MapClickToChange, DangerPalette.LocalizedLabel(modifier.Level));
 
     [RelayCommand]
     private void Cycle() => owner.Cycle(this);
@@ -113,19 +114,20 @@ public sealed partial class MapOverlayViewModel : ObservableObject, IOverlayCont
     {
         var item = _result.Item;
         var kind = item.Category == ItemCategory.Waystone ? "Waystone" : "Map";
+        var kindLabel = Loc.T(item.Category == ItemCategory.Waystone ? Texts.MapWaystone : Texts.MapMap);
         Title = item.MapTier is { } t
-            ? $"Tier {t} {(item.BaseType.Contains(kind, StringComparison.Ordinal) ? item.BaseType : kind)}"
+            ? Loc.F(Texts.MapTierOf, t, item.BaseType.Contains(kind, StringComparison.Ordinal) ? item.BaseType : kindLabel)
             : item.DisplayName;
         Initial = $"T{item.MapTier}";
-        Subtitle = $"Profile: {_result.ProfileName}";
-        OverallLabel = DangerPalette.Label(_result.Overall);
+        Subtitle = Loc.F(Texts.MapProfile, _result.ProfileName);
+        OverallLabel = DangerPalette.LocalizedLabel(_result.Overall);
         OverallBrush = _palette.Brush(_result.Overall);
         OverallSoftBrush = _palette.SoftBrush(_result.Overall);
         OverallIcon = DangerPalette.Icon(_result.Overall);
         Note = _result.Note;
 
         var bonuses = new List<string>(3);
-        foreach (var (key, label) in new[] { ("Item Quantity", "Quantity"), ("Item Rarity", "Rarity"), ("Monster Pack Size", "Pack size") })
+        foreach (var (key, label) in new[] { ("Item Quantity", Loc.T(Texts.MapQuantity)), ("Item Rarity", Loc.T(Texts.MapRarity)), ("Monster Pack Size", Loc.T(Texts.MapPackSize)) })
         {
             if (item.TryGetProperty(key, out var value))
             {
@@ -136,12 +138,12 @@ public sealed partial class MapOverlayViewModel : ObservableObject, IOverlayCont
         Bonuses = bonuses.Count > 0 ? string.Join(" · ", bonuses) : null;
 
         Tiles.Clear();
-        Tiles.Add(new StatTile("Safe", _result.SafeCount, _palette.Brush(DangerLevel.Safe)));
-        Tiles.Add(new StatTile("Warning", _result.WarningCount, _palette.Brush(DangerLevel.Warning)));
-        Tiles.Add(new StatTile("Dangerous", _result.DangerousCount, _palette.Brush(DangerLevel.Dangerous)));
+        Tiles.Add(new StatTile(DangerPalette.LocalizedLabel(DangerLevel.Safe), _result.SafeCount, _palette.Brush(DangerLevel.Safe)));
+        Tiles.Add(new StatTile(DangerPalette.LocalizedLabel(DangerLevel.Warning), _result.WarningCount, _palette.Brush(DangerLevel.Warning)));
+        Tiles.Add(new StatTile(DangerPalette.LocalizedLabel(DangerLevel.Dangerous), _result.DangerousCount, _palette.Brush(DangerLevel.Dangerous)));
         if (_result.UnclassifiedCount > 0)
         {
-            Tiles.Add(new StatTile("Unclassified", _result.UnclassifiedCount, _palette.Brush(DangerLevel.Unclassified)));
+            Tiles.Add(new StatTile(DangerPalette.LocalizedLabel(DangerLevel.Unclassified), _result.UnclassifiedCount, _palette.Brush(DangerLevel.Unclassified)));
         }
 
         Modifiers.Clear();
@@ -173,13 +175,13 @@ public sealed partial class MapOverlayViewModel : ObservableObject, IOverlayCont
         }
 
         Verdict = _result.ModifiersUnavailable
-            ? "Modifiers could not be read — not marked as safe."
+            ? Loc.T(Texts.MapUnreadable)
             : _result.Overall switch
             {
-                DangerLevel.Dangerous => "Not recommended for your current build.",
-                DangerLevel.Warning => "Playable with caution for your current build.",
-                DangerLevel.Unclassified => "Some modifiers are not classified yet — click one to classify it.",
-                _ => "Safe for your current build.",
+                DangerLevel.Dangerous => Loc.T(Texts.MapVerdictDangerous),
+                DangerLevel.Warning => Loc.T(Texts.MapVerdictWarning),
+                DangerLevel.Unclassified => Loc.T(Texts.MapVerdictUnclassified),
+                _ => Loc.T(Texts.MapVerdictSafe),
             };
 
         OnPropertyChanged(nameof(HasCombinations));

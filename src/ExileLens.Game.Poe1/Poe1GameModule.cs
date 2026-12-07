@@ -40,7 +40,11 @@ public sealed class Poe1GameModule(IAppPaths paths) : IGameModule
         FoulbornGroup: "misc_filters",
         SynthesisedGroup: "misc_filters",
         ImbuedGroup: "misc_filters",
-        AreaLevelGroup: "misc_filters");
+        AreaLevelGroup: "misc_filters",
+
+        // The trade site's "total maximum Life/Mana" add what attributes grant: ½ life per Strength, ½ mana per Intelligence.
+        PseudoLifePerStrength: 0.5,
+        PseudoManaPerIntelligence: 0.5);
 
     public string DefaultValuationCurrency => "Chaos Orb";
 

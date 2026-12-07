@@ -8,7 +8,7 @@ internal static class Program
     /// <summary>
     /// Command line:
     ///   --minimized                 start in the tray
-    ///   --action price-check|map-check|close
+    ///   --action price-check|map-check|wiki|close
     ///                               forward an action to the running instance (for compositor key bindings
     ///                               on Wayland, or scripts) and exit.
     /// </summary>

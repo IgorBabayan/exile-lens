@@ -1,5 +1,6 @@
 using ExileLens.Application.Chat;
 using ExileLens.Application.Games;
+using ExileLens.Application.Localization;
 using ExileLens.Application.History;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
@@ -67,6 +68,7 @@ public sealed class GameActionCoordinator : IDisposable
     private readonly ISettingsService _settings;
     private readonly IOverlayService _overlay;
     private readonly IChatCommandService _chat;
+    private readonly IUrlLauncher _urls;
     private readonly ILogger<GameActionCoordinator> _logger;
     private int _busy;
     private long _lastChatAt;
@@ -91,6 +93,7 @@ public sealed class GameActionCoordinator : IDisposable
         ISettingsService settings,
         IOverlayService overlay,
         IChatCommandService chat,
+        IUrlLauncher urls,
         ILogger<GameActionCoordinator> logger)
     {
         _hotkeys = hotkeys;
@@ -107,6 +110,7 @@ public sealed class GameActionCoordinator : IDisposable
         _settings = settings;
         _overlay = overlay;
         _chat = chat;
+        _urls = urls;
         _logger = logger;
     }
 
@@ -132,6 +136,7 @@ public sealed class GameActionCoordinator : IDisposable
                      (HotkeyAction.PriceCheck, g.PriceCheckHotkey),
                      (HotkeyAction.MapCheck, g.MapCheckHotkey),
                      (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey),
+                     (HotkeyAction.WikiLookup, g.WikiLookupHotkey),
                  })
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -168,6 +173,7 @@ public sealed class GameActionCoordinator : IDisposable
     {
         HotkeyAction.PriceCheck => "Price check",
         HotkeyAction.MapCheck => "Map modifier check",
+        HotkeyAction.WikiLookup => "Wiki lookup",
         _ => "Close overlay",
     };
 
@@ -335,7 +341,7 @@ public sealed class GameActionCoordinator : IDisposable
     {
         if (!_chat.IsSupported)
         {
-            _overlay.ShowNotice("Chat commands unavailable", _chat.Limitation ?? "Keystrokes cannot be sent to the game on this platform.", window, _windows.GetCursorPosition());
+            _overlay.ShowNotice(Loc.T(Texts.NoticeChatTitle), _chat.Limitation ?? Loc.T(Texts.NoticeChatText), window, _windows.GetCursorPosition());
             return;
         }
 
@@ -391,13 +397,19 @@ public sealed class GameActionCoordinator : IDisposable
         var text = await _capture.CaptureAsync(_settings.Current.General.UseAdvancedCopy, cts.Token).ConfigureAwait(false);
         if (text is null)
         {
-            _overlay.ShowNotice("No item detected", "Hover an item in the game, then press the shortcut again.", window, cursor);
+            _overlay.ShowNotice(Loc.T(Texts.NoticeNoItemTitle), Loc.T(Texts.NoticeNoItemText), window, cursor);
             return;
         }
 
         if (!_parser.TryParse(text, gameId, out var item, out var error) || item is null)
         {
-            _overlay.ShowNotice("Unrecognized item", error ?? "The copied text could not be parsed.", window, cursor);
+            _overlay.ShowNotice(Loc.T(Texts.NoticeUnrecognizedTitle), error ?? Loc.T(Texts.NoticeUnrecognizedText), window, cursor);
+            return;
+        }
+
+        if (action == HotkeyAction.WikiLookup)
+        {
+            OpenReference(item, gameId, window, cursor);
             return;
         }
 
@@ -405,7 +417,7 @@ public sealed class GameActionCoordinator : IDisposable
         {
             if (!MapModifierAnalyzer.IsMapLike(item))
             {
-                _overlay.ShowNotice("Not a map", $"{item.DisplayName} is not a map or waystone.", window, cursor);
+                _overlay.ShowNotice(Loc.T(Texts.NoticeNotMapTitle), Loc.F(Texts.NoticeNotMapText, item.DisplayName), window, cursor);
                 return;
             }
 
@@ -429,6 +441,77 @@ public sealed class GameActionCoordinator : IDisposable
         var league = _leagues.GetActiveLeague(gameId);
         var session = _pricing.CreateSession(item, module, league);
         _overlay.ShowPriceCheck(session, window, cursor);
+    }
+
+    /// <summary>
+    /// Sends a chat command to the running game on behalf of an overlay button (a trade toast reply). The game is given
+    /// focus first when the click left it in the background; nothing is sent unless it really is in the foreground. Shares
+    /// the busy gate with captures and chat shortcuts: they all drive the clipboard and the game's input. Returns
+    /// whether the text was sent.
+    /// </summary>
+    public async Task<bool> SendChatToGameAsync(string text, CancellationToken cancellationToken)
+    {
+        if (!_chat.IsSupported || string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        if (Interlocked.Exchange(ref _busy, 1) == 1)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (_windows.GetActiveGameWindow() is null)
+            {
+                if (_windows.FindGameWindow() is not { } window)
+                {
+                    return false;
+                }
+
+                _windows.FocusWindow(window);
+                for (var i = 0; i < 10 && _windows.GetActiveGameWindow() is null; i++)
+                {
+                    await Task.Delay(FocusPollDelay, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (_windows.GetActiveGameWindow() is null)
+                {
+                    return false;
+                }
+            }
+
+            await _chat.SendAsync(text, send: true, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Chat reply failed");
+            return false;
+        }
+        finally
+        {
+            Volatile.Write(ref _busy, 0);
+        }
+    }
+
+    private static readonly TimeSpan FocusPollDelay = TimeSpan.FromMilliseconds(40);
+
+    /// <summary>Opens the item's page on the chosen reference site; a notice explains when that is not possible.</summary>
+    private void OpenReference(ParsedItem item, GameId game, GameWindowInfo window, PixelPoint? cursor)
+    {
+        var site = _settings.Current.General.ReferenceSite;
+        if (ItemReference.Url(game, item, site) is not { } url)
+        {
+            _overlay.ShowNotice(Loc.T(Texts.NoticeNoPageTitle), Loc.F(Texts.NoticeNoPageText, item.DisplayName), window, cursor);
+            return;
+        }
+
+        if (!_urls.Open(url))
+        {
+            _overlay.ShowNotice(Loc.T(Texts.NoticeBrowserTitle), url, window, cursor);
+        }
     }
 
     public void Dispose()

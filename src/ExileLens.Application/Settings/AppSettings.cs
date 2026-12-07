@@ -37,6 +37,8 @@ public sealed class AppSettings
     public RewardSettings Rewards { get; set; } = new();
     public HistorySettings History { get; set; } = new();
     public ChatSettings Chat { get; set; } = new();
+    public ReportingSettings Reporting { get; set; } = new();
+    public WhisperSettings Whispers { get; set; } = new();
     public GameSettings Poe1 { get; set; } = GameSettings.CreateDefault(GameId.Poe1);
     public GameSettings Poe2 { get; set; } = GameSettings.CreateDefault(GameId.Poe2);
 
@@ -47,6 +49,9 @@ public sealed class GeneralSettings
 {
     public GameSelection Game { get; set; } = GameSelection.Auto;
     public GameId PreferredGame { get; set; } = GameId.Poe2;
+
+    /// <summary>Site the wiki lookup shortcut opens.</summary>
+    public ItemReferenceSite ReferenceSite { get; set; } = ItemReferenceSite.Wiki;
     public bool StartWithSystem { get; set; }
     public bool StartMinimized { get; set; }
     public bool MinimizeToTray { get; set; } = true;
@@ -149,6 +154,60 @@ public sealed class HistorySettings
     public int MaxMapChecks { get; set; } = 200;
 }
 
+public sealed class ReportingSettings
+{
+    /// <summary>
+    /// Built-in report endpoint: FormSubmit's AJAX API, which mails each JSON post to the maintainer. After the address
+    /// is confirmed, FormSubmit offers a random alias that can replace the address in this URL.
+    /// </summary>
+    public const string DefaultEndpointUrl = "https://formsubmit.co/ajax/ihor.babayan@proton.me";
+
+    /// <summary>Opt-in: report price checks that failed (market unavailable) or found no listings, with the item text.</summary>
+    public bool SendFailedPriceChecks { get; set; }
+
+    /// <summary>Optional HTTPS endpoint overriding <see cref="DefaultEndpointUrl"/> (hand-edited settings file only).</summary>
+    public string? EndpointUrl { get; set; }
+
+    /// <summary>The endpoint reports go to; null when the configured URL is not an absolute HTTPS URL.</summary>
+    public Uri? ResolveEndpoint()
+    {
+        var url = string.IsNullOrWhiteSpace(EndpointUrl) ? DefaultEndpointUrl : EndpointUrl.Trim();
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri : null;
+    }
+}
+
+/// <summary>Incoming trade whispers read from the game's Client.txt and shown as toasts with reply buttons.</summary>
+public sealed class WhisperSettings
+{
+    public const string DefaultThanksMessage = "ty, gl";
+    public const string DefaultSoldMessage = "sorry, already sold";
+    public const string DefaultBusyMessage = "busy right now, will invite you soon";
+    public const int DefaultExpireMinutes = 10;
+    public const int MaxExpireMinutes = 60;
+
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Client.txt of Path of Exile; empty finds it from the running game or the usual install folders.</summary>
+    public string? Poe1LogPath { get; set; }
+
+    /// <summary>Client.txt of Path of Exile 2; empty finds it from the running game or the usual install folders.</summary>
+    public string? Poe2LogPath { get; set; }
+
+    /// <summary>Whispered to the buyer by "Thanks" (after the trade).</summary>
+    public string ThanksMessage { get; set; } = DefaultThanksMessage;
+
+    /// <summary>Whispered to the buyer by "Sold".</summary>
+    public string SoldMessage { get; set; } = DefaultSoldMessage;
+
+    /// <summary>Whispered to the buyer by "Busy".</summary>
+    public string BusyMessage { get; set; } = DefaultBusyMessage;
+
+    /// <summary>A request no longer acted on is dropped after this many minutes (1–60).</summary>
+    public int ExpireMinutes { get; set; } = DefaultExpireMinutes;
+
+    public string? LogPathFor(GameId game) => game == GameId.Poe1 ? Poe1LogPath : Poe2LogPath;
+}
+
 public sealed class ChatSettings
 {
     public bool Enabled { get; set; } = true;
@@ -188,6 +247,11 @@ public sealed class GameSettings
     public string PriceCheckHotkey { get; set; } = "Ctrl+D";
     public string MapCheckHotkey { get; set; } = "Alt+D";
     public string CloseOverlayHotkey { get; set; } = "Escape";
+
+    /// <summary>Opens the hovered item on the reference site (wiki or poedb). Empty disables it.</summary>
+    public string WikiLookupHotkey { get; set; } = DefaultWikiLookupHotkey;
+
+    public const string DefaultWikiLookupHotkey = "Alt+W";
 
     public static GameSettings CreateDefault(GameId game) => new();
 }

@@ -6,6 +6,7 @@ using ExileLens.Application.History;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
 using ExileLens.Application.Pricing;
+using ExileLens.Application.Reporting;
 using ExileLens.Application.Settings;
 using ExileLens.Application.Storage;
 using ExileLens.Application.Updates;
@@ -204,7 +205,7 @@ public sealed class SettingsTests
     [TestMethod]
     public void ShortcutConflictsAreReported()
     {
-        var g = new GameSettings { PriceCheckHotkey = "Ctrl+D", MapCheckHotkey = "ctrl + d", CloseOverlayHotkey = "Ctrl+C" };
+        var g = new GameSettings { PriceCheckHotkey = "Ctrl+D", MapCheckHotkey = "ctrl + d", CloseOverlayHotkey = "Ctrl+C", WikiLookupHotkey = "" };
         var errors = Application.Capture.GameActionCoordinator.Validate(g, out var chords);
         Assert.AreEqual(1, chords.Count);
         StringAssert.Contains(errors[Application.Platform.HotkeyAction.MapCheck], "already used");
@@ -397,12 +398,23 @@ public sealed class PriceCheckServiceTests
         /// <summary>Query of the latest search.</summary>
         public JsonObject? LastQuery { get; private set; }
 
+        /// <summary>Thrown by every search when set (an outage or a rate limit).</summary>
+        public Exception? Fail { get; set; }
+
+        /// <summary>Listings every search finds.</summary>
+        public int Found { get; set; } = 12;
+
         public async Task<TradeSearchResult> SearchAsync(IGameModule game, string league, JsonObject query, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Searches);
             LastQuery = query;
             await Gate.Task.WaitAsync(cancellationToken);
-            return new TradeSearchResult("q1", 12, Enumerable.Range(0, 12).Select(i => $"id{i}").ToList());
+            if (Fail is not null)
+            {
+                throw Fail;
+            }
+
+            return new TradeSearchResult("q1", Found, Enumerable.Range(0, Found).Select(i => $"id{i}").ToList());
         }
 
         public Task<IReadOnlyList<TradeListing>> FetchAsync(IGameModule game, string queryId, IReadOnlyList<string> ids, CancellationToken cancellationToken) =>
@@ -440,7 +452,7 @@ public sealed class PriceCheckServiceTests
     }
 
     private static async Task<(PriceCheckService Service, FakeTrade Trade, TempPaths Paths)> CreateAsync(
-        TradeListingStatus? status = null, Action<AppSettings>? configure = null)
+        TradeListingStatus? status = null, Action<AppSettings>? configure = null, IFailedPriceCheckReporter? reporter = null)
     {
         var paths = new TempPaths();
         var settings = new SettingsService(paths, NullLogger<SettingsService>.Instance);
@@ -458,9 +470,111 @@ public sealed class PriceCheckServiceTests
         var market = new FakeMarket();
         var rates = new CurrencyConversionService(market, TimeProvider.System, NullLogger<CurrencyConversionService>.Instance);
         var service = new PriceCheckService(trade, new FakeTradeData(), market, rates, new TradeQueryBuilder(), settings,
-            new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 }), TimeProvider.System, NullLogger<PriceCheckService>.Instance);
+            new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 }), TimeProvider.System, NullLogger<PriceCheckService>.Instance, reporter);
         await service.PreloadAsync(Games.Poe2, CancellationToken.None);
         return (service, trade, paths);
+    }
+
+    [TestMethod]
+    public async Task TradeOutageIsMarkedAsMarketUnavailableAndHandedToTheReporter()
+    {
+        var reporter = new RecordingFailureReporter();
+        var (service, trade, paths) = await CreateAsync(reporter: reporter);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            trade.Fail = new HttpRequestException("down");
+            trade.Gate.SetResult();
+            var result = await service.RunAsync(session, CancellationToken.None);
+
+            Assert.AreEqual(PriceCheckFailure.MarketUnavailable, result.Failure);
+            Assert.IsFalse(result.HasMarketData, "a failed search shows no data source or age");
+            Assert.AreEqual("Market data is unavailable right now.", result.Error);
+            Assert.AreEqual(1, reporter.Calls.Count);
+            Assert.AreSame(session, reporter.Calls[0].Session);
+            Assert.AreEqual(FailedPriceCheckReason.MarketUnavailable, FailedPriceCheckReporter.Classify(reporter.Calls[0].Result));
+        }
+    }
+
+    [TestMethod]
+    public async Task RateLimitedSearchIsMarkedButNotReportable()
+    {
+        var reporter = new RecordingFailureReporter();
+        var (service, trade, paths) = await CreateAsync(reporter: reporter);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            trade.Fail = new TradeRateLimitedException(TimeSpan.FromSeconds(30), "trade-search");
+            trade.Gate.SetResult();
+            var result = await service.RunAsync(session, CancellationToken.None);
+
+            Assert.AreEqual(PriceCheckFailure.RateLimited, result.Failure);
+            Assert.IsFalse(result.HasMarketData);
+            Assert.AreEqual(1, reporter.Calls.Count);
+            Assert.IsNull(FailedPriceCheckReporter.Classify(result), "our own request budget is not a pricing problem");
+        }
+    }
+
+    [TestMethod]
+    public async Task SearchWithoutListingsSucceedsButIsReportableAsNoListings()
+    {
+        var reporter = new RecordingFailureReporter();
+        var (service, trade, paths) = await CreateAsync(reporter: reporter);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            trade.Found = 0;
+            trade.Gate.SetResult();
+            var result = await service.RunAsync(session, CancellationToken.None);
+
+            Assert.AreEqual(PriceCheckFailure.None, result.Failure);
+            Assert.IsTrue(result.HasMarketData);
+            Assert.IsNull(result.Error);
+            Assert.AreEqual(FailedPriceCheckReason.NoListings, FailedPriceCheckReporter.Classify(reporter.Calls.Single().Result));
+        }
+    }
+
+    [TestMethod]
+    public async Task PricedSearchIsNotReportable()
+    {
+        var reporter = new RecordingFailureReporter();
+        var (service, trade, paths) = await CreateAsync(reporter: reporter);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            trade.Gate.SetResult();
+            var result = await service.RunAsync(session, CancellationToken.None);
+
+            Assert.IsTrue(result.Estimate.HasValue);
+            Assert.IsNull(FailedPriceCheckReporter.Classify(reporter.Calls.Single().Result));
+        }
+    }
+
+    [TestMethod]
+    public async Task CancelledSearchIsNotHandedToTheReporter()
+    {
+        var reporter = new RecordingFailureReporter();
+        var (service, _, paths) = await CreateAsync(reporter: reporter);
+        using (paths)
+        {
+            var session = service.CreateSession(Fixture.Parse("poe2/rare-ring-advanced.txt", GameId.Poe2), Games.Poe2, "Test");
+            using var cts = new CancellationTokenSource();
+            var run = service.RunAsync(session, cts.Token);
+            await cts.CancelAsync();
+
+            var cancelled = false;
+            try
+            {
+                await run;
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+
+            Assert.IsTrue(cancelled);
+            Assert.AreEqual(0, reporter.Calls.Count);
+        }
     }
 
     [TestMethod]
