@@ -156,7 +156,7 @@ public sealed class ReportingSettings
     /// Built-in report endpoint: FormSubmit's AJAX API, which mails each JSON post to the maintainer. After the address
     /// is confirmed, FormSubmit offers a random alias that can replace the address in this URL.
     /// </summary>
-    public const string DefaultEndpointUrl = "https://formsubmit.co/ajax/support.exile-lens@proton.me";
+    public const string DefaultEndpointUrl = "https://formsubmit.co/ajax/ihor.babayan@proton.me";
 
     /// <summary>Opt-in: report price checks that failed (market unavailable) or found no listings, with the item text.</summary>
     public bool SendFailedPriceChecks { get; set; }
