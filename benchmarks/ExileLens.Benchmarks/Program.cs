@@ -21,11 +21,11 @@ public static class Program
         var measured = new List<BenchmarkMeasurement>();
         foreach (var summary in summaries)
         {
-            foreach (var report in summary.Reports)
+            foreach (var run in summary.Reports)
             {
-                var descriptor = report.BenchmarkCase.Descriptor;
-                long? bytes = report.Success ? report.GcStats.GetBytesAllocatedPerOperation(report.BenchmarkCase) : null;
-                double? mean = report.Success && report.ResultStatistics is { } stats ? stats.Mean / 1000d : null;
+                var descriptor = run.BenchmarkCase.Descriptor;
+                long? bytes = run.Success ? run.GcStats.GetBytesAllocatedPerOperation(run.BenchmarkCase) : null;
+                double? mean = run.Success && run.ResultStatistics is { } stats ? stats.Mean / 1000d : null;
                 measured.Add(new BenchmarkMeasurement($"{descriptor.Type.Name}.{descriptor.WorkloadMethod.Name}", bytes, mean));
             }
         }
