@@ -131,6 +131,9 @@ public sealed partial class App : Avalonia.Application
             case "close":
                 coordinator.Trigger(HotkeyAction.CloseOverlay);
                 break;
+            case "wiki":
+                coordinator.Trigger(HotkeyAction.WikiLookup);
+                break;
             default:
                 ShowMainWindow(window);
                 break;

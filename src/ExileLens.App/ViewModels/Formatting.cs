@@ -82,13 +82,22 @@ internal static class Formatting
 
     public static string? Format(double? value) => value?.ToString("0.##", CultureInfo.InvariantCulture);
 
-    public static void OpenUrl(string url)
+    /// <summary>Opens an absolute http(s) URL in the default browser; false when refused or the shell failed.</summary>
+    public static bool OpenUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            return;
+            return false;
         }
 
-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException)
+        {
+            return false;
+        }
     }
 }

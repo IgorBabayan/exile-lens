@@ -1,0 +1,582 @@
+From 002a1faa8a16f3845144c93fe6fcfce5aba0db8c Mon Sep 17 00:00:00 2001
+From: Igor Babayan <noreply@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 08:43:12 +0200
+Subject: [PATCH] feat(lookup): Alt+W opens the hovered item on the wiki or
+ poedb
+
+A new "Wiki lookup" shortcut (Alt+W by default, per game, clearable)
+copies the hovered item like the price check and opens its page in the
+default browser: the unique's own page (a Foulborn copy opens the plain
+unique), otherwise the base type's (rares, magic items, unidentified
+uniques, currency, cards, gems).
+
+- Settings: "Wiki lookup opens" picks the community wiki
+  (poewiki.net / poe2wiki.net) or poedb (poedb.tw / poe2db.tw); stored
+  as General.ReferenceSite. Older settings files get Alt+W and the wiki.
+- Core: ItemReference builds the page name and URL (MediaWiki titles
+  with underscores and percent-encoding; poedb slugs without
+  apostrophes).
+- Application: HotkeyAction.WikiLookup joins validation, conflict
+  checks (chat commands included) and registration; the coordinator
+  opens the page through a new IUrlLauncher and shows a notice when the
+  item has no name or the browser cannot be started. No overlay, no
+  network request from the app.
+- App: BrowserUrlLauncher, "--action wiki" for compositor bindings,
+  the shortcut on the overview page and in Settings.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0145id214NLQKTrsdhrJ1xS8
+---
+ src/ExileLens.App/App.axaml.cs                |   3 +
+ src/ExileLens.App/Program.cs                  |   2 +-
+ .../Services/BrowserUrlLauncher.cs            |  10 ++
+ .../Services/ServiceConfiguration.cs          |   1 +
+ src/ExileLens.App/ViewModels/Formatting.cs    |  15 ++-
+ .../ViewModels/OverviewViewModel.cs           |  13 +-
+ .../ViewModels/SettingsViewModel.cs           |  25 +++-
+ src/ExileLens.App/Views/SettingsView.axaml    |  12 ++
+ .../Capture/GameActionCoordinator.cs          |  27 ++++
+ .../Platform/PlatformAbstractions.cs          |  10 ++
+ .../Settings/AppSettings.cs                   |   8 ++
+ src/ExileLens.Core/Items/ItemReference.cs     |  51 +++++++
+ tests/ExileLens.Tests/ServiceTests.cs         |   2 +-
+ tests/ExileLens.Tests/WikiLookupTests.cs      | 127 ++++++++++++++++++
+ 14 files changed, 298 insertions(+), 8 deletions(-)
+ create mode 100644 src/ExileLens.App/Services/BrowserUrlLauncher.cs
+ create mode 100644 src/ExileLens.Core/Items/ItemReference.cs
+ create mode 100644 tests/ExileLens.Tests/WikiLookupTests.cs
+
+diff --git a/src/ExileLens.App/App.axaml.cs b/src/ExileLens.App/App.axaml.cs
+index b02adcc..58957fc 100644
+--- a/src/ExileLens.App/App.axaml.cs
++++ b/src/ExileLens.App/App.axaml.cs
+@@ -131,6 +131,9 @@ public sealed partial class App : Avalonia.Application
+             case "close":
+                 coordinator.Trigger(HotkeyAction.CloseOverlay);
+                 break;
++            case "wiki":
++                coordinator.Trigger(HotkeyAction.WikiLookup);
++                break;
+             default:
+                 ShowMainWindow(window);
+                 break;
+diff --git a/src/ExileLens.App/Program.cs b/src/ExileLens.App/Program.cs
+index 6eebca2..5aac9b7 100644
+--- a/src/ExileLens.App/Program.cs
++++ b/src/ExileLens.App/Program.cs
+@@ -8,7 +8,7 @@ internal static class Program
+     /// <summary>
+     /// Command line:
+     ///   --minimized                 start in the tray
+-    ///   --action price-check|map-check|close
++    ///   --action price-check|map-check|wiki|close
+     ///                               forward an action to the running instance (for compositor key bindings
+     ///                               on Wayland, or scripts) and exit.
+     /// </summary>
+diff --git a/src/ExileLens.App/Services/BrowserUrlLauncher.cs b/src/ExileLens.App/Services/BrowserUrlLauncher.cs
+new file mode 100644
+index 0000000..0ccbb77
+--- /dev/null
++++ b/src/ExileLens.App/Services/BrowserUrlLauncher.cs
+@@ -0,0 +1,10 @@
++using ExileLens.App.ViewModels;
++using ExileLens.Application.Platform;
++
++namespace ExileLens.App.Services;
++
++/// <summary>Opens http(s) pages in the default browser through the operating system's shell.</summary>
++public sealed class BrowserUrlLauncher : IUrlLauncher
++{
++    public bool Open(string url) => Formatting.OpenUrl(url);
++}
+diff --git a/src/ExileLens.App/Services/ServiceConfiguration.cs b/src/ExileLens.App/Services/ServiceConfiguration.cs
+index fe09014..297c06d 100644
+--- a/src/ExileLens.App/Services/ServiceConfiguration.cs
++++ b/src/ExileLens.App/Services/ServiceConfiguration.cs
+@@ -48,6 +48,7 @@ internal static class ServiceConfiguration
+ 
+         services.AddSingleton<AvaloniaClipboardService>();
+         services.AddSingleton<IClipboardService>(sp => sp.GetRequiredService<AvaloniaClipboardService>());
++        services.AddSingleton<IUrlLauncher, BrowserUrlLauncher>();
+         services.AddSingleton<DangerPalette>();
+         services.AddSingleton<ItemIconLoader>();
+         services.AddSingleton<CurrencyIconProvider>();
+diff --git a/src/ExileLens.App/ViewModels/Formatting.cs b/src/ExileLens.App/ViewModels/Formatting.cs
+index 46b9d22..f37d205 100644
+--- a/src/ExileLens.App/ViewModels/Formatting.cs
++++ b/src/ExileLens.App/ViewModels/Formatting.cs
+@@ -82,13 +82,22 @@ internal static class Formatting
+ 
+     public static string? Format(double? value) => value?.ToString("0.##", CultureInfo.InvariantCulture);
+ 
+-    public static void OpenUrl(string url)
++    /// <summary>Opens an absolute http(s) URL in the default browser; false when refused or the shell failed.</summary>
++    public static bool OpenUrl(string url)
+     {
+         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+         {
+-            return;
++            return false;
+         }
+ 
+-        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
++        try
++        {
++            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
++            return true;
++        }
++        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException)
++        {
++            return false;
++        }
+     }
+ }
+diff --git a/src/ExileLens.App/ViewModels/OverviewViewModel.cs b/src/ExileLens.App/ViewModels/OverviewViewModel.cs
+index 592a006..c0462bd 100644
+--- a/src/ExileLens.App/ViewModels/OverviewViewModel.cs
++++ b/src/ExileLens.App/ViewModels/OverviewViewModel.cs
+@@ -146,9 +146,18 @@ public sealed partial class OverviewViewModel : PageViewModel
+         var game = _detection.Resolve(null);
+         var g = _settings.Current.For(game);
+         var errors = _coordinator.RegistrationErrors;
+-        var rows = new List<ShortcutRow>(3);
+-        foreach (var (action, text) in new[] { (HotkeyAction.PriceCheck, g.PriceCheckHotkey), (HotkeyAction.MapCheck, g.MapCheckHotkey), (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey) })
++        var rows = new List<ShortcutRow>(4);
++        foreach (var (action, text) in new[]
++                 {
++                     (HotkeyAction.PriceCheck, g.PriceCheckHotkey), (HotkeyAction.MapCheck, g.MapCheckHotkey),
++                     (HotkeyAction.WikiLookup, g.WikiLookupHotkey), (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey),
++                 })
+         {
++            if (string.IsNullOrWhiteSpace(text))
++            {
++                continue; // a cleared shortcut (the wiki lookup can be turned off) is not listed
++            }
++
+             var chord = KeyChord.TryParse(text, out var c) ? c.ToString() : text;
+             rows.Add(new ShortcutRow(GameActionCoordinator.Describe(action), chord, errors.GetValueOrDefault(action)));
+         }
+diff --git a/src/ExileLens.App/ViewModels/SettingsViewModel.cs b/src/ExileLens.App/ViewModels/SettingsViewModel.cs
+index 96db056..ee08de7 100644
+--- a/src/ExileLens.App/ViewModels/SettingsViewModel.cs
++++ b/src/ExileLens.App/ViewModels/SettingsViewModel.cs
+@@ -24,6 +24,8 @@ public sealed record ThemeOption(ThemeMode Value, string Label);
+ 
+ public sealed record PlacementOption(OverlayPlacement Value, string Label);
+ 
++public sealed record ReferenceSiteOption(ItemReferenceSite Value, string Label);
++
+ public sealed record ListingStatusOption(TradeListingStatus Value, string Label);
+ 
+ /// <summary>Drop-down row for a trade buyout currency; icons arrive asynchronously after the page is first shown.</summary>
+@@ -96,6 +98,12 @@ public sealed partial class SettingsViewModel : PageViewModel
+         new(OverlayPlacement.CenterOfGame, "Center of the game"),
+     ];
+ 
++    public IReadOnlyList<ReferenceSiteOption> ReferenceSites { get; } =
++    [
++        new(ItemReferenceSite.Wiki, "Community wiki (poewiki / poe2wiki)"),
++        new(ItemReferenceSite.PoeDb, "poedb (poedb.tw / poe2db.tw)"),
++    ];
++
+     public IReadOnlyList<string> Languages { get; } = ["English"];
+ 
+     public IReadOnlyList<string> AccentPresets { get; } = ["#C96442", "#B0623F", "#7D8F69", "#5B7DB1", "#8B6BB5", "#B5895B"];
+@@ -212,6 +220,7 @@ public sealed partial class SettingsViewModel : PageViewModel
+         OnPropertyChanged(nameof(PriceCheckHotkey));
+         OnPropertyChanged(nameof(MapCheckHotkey));
+         OnPropertyChanged(nameof(CloseOverlayHotkey));
++        OnPropertyChanged(nameof(WikiLookupHotkey));
+     }
+ 
+     public string PriceCheckHotkey { get => G.PriceCheckHotkey; set => SetShortcut(g => g.PriceCheckHotkey = value); }
+@@ -220,12 +229,25 @@ public sealed partial class SettingsViewModel : PageViewModel
+ 
+     public string CloseOverlayHotkey { get => G.CloseOverlayHotkey; set => SetShortcut(g => g.CloseOverlayHotkey = value); }
+ 
++    public string WikiLookupHotkey { get => G.WikiLookupHotkey; set => SetShortcut(g => g.WikiLookupHotkey = value); }
++
++    /// <summary>Site the wiki lookup shortcut opens (shared by both games).</summary>
++    public ReferenceSiteOption ReferenceSite
++    {
++        get => ReferenceSites.First(o => o.Value == _settings.Current.General.ReferenceSite);
++        set => Set(s => s.General.ReferenceSite = value.Value);
++    }
++
+     private GameSettings G => _settings.Current.For(ShortcutGame.Game);
+ 
+     private void SetShortcut(Action<GameSettings> mutate, [CallerMemberName] string? name = null)
+     {
+         // Validate on a copy so conflicts are reported before they take effect.
+-        var copy = new GameSettings { PriceCheckHotkey = G.PriceCheckHotkey, MapCheckHotkey = G.MapCheckHotkey, CloseOverlayHotkey = G.CloseOverlayHotkey };
++        var copy = new GameSettings
++        {
++            PriceCheckHotkey = G.PriceCheckHotkey, MapCheckHotkey = G.MapCheckHotkey, CloseOverlayHotkey = G.CloseOverlayHotkey,
++            WikiLookupHotkey = G.WikiLookupHotkey,
++        };
+         mutate(copy);
+         var errors = GameActionCoordinator.Validate(copy, out _);
+         ShortcutError = errors.Count == 0 ? null : string.Join(Environment.NewLine, errors.Select(e => $"{GameActionCoordinator.Describe(e.Key)}: {e.Value}"));
+@@ -249,6 +271,7 @@ public sealed partial class SettingsViewModel : PageViewModel
+             g.PriceCheckHotkey = "Ctrl+D";
+             g.MapCheckHotkey = "Alt+D";
+             g.CloseOverlayHotkey = "Escape";
++            g.WikiLookupHotkey = GameSettings.DefaultWikiLookupHotkey;
+         });
+         ShortcutError = null;
+         OnShortcutGameChanged(ShortcutGame);
+diff --git a/src/ExileLens.App/Views/SettingsView.axaml b/src/ExileLens.App/Views/SettingsView.axaml
+index 594379b..a1e31cc 100644
+--- a/src/ExileLens.App/Views/SettingsView.axaml
++++ b/src/ExileLens.App/Views/SettingsView.axaml
+@@ -176,6 +176,18 @@
+             <TextBlock Classes="label" Text="Map modifier check" />
+             <TextBox Classes="shortcut" Text="{Binding MapCheckHotkey}" Width="200" IsReadOnly="True" />
+           </StackPanel>
++          <StackPanel Classes="row">
++            <TextBlock Classes="label" Text="Wiki lookup" />
++            <TextBox Classes="shortcut" Text="{Binding WikiLookupHotkey}" Width="200" IsReadOnly="True" />
++          </StackPanel>
++          <StackPanel Classes="row">
++            <TextBlock Classes="label" Text="Wiki lookup opens" />
++            <ComboBox ItemsSource="{Binding ReferenceSites}" SelectedItem="{Binding ReferenceSite}">
++              <ComboBox.ItemTemplate>
++                <DataTemplate x:DataType="vm:ReferenceSiteOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
++              </ComboBox.ItemTemplate>
++            </ComboBox>
++          </StackPanel>
+           <StackPanel Classes="row">
+             <TextBlock Classes="label" Text="Close overlay" />
+             <TextBox Classes="shortcut" Text="{Binding CloseOverlayHotkey}" Width="200" IsReadOnly="True" />
+diff --git a/src/ExileLens.Application/Capture/GameActionCoordinator.cs b/src/ExileLens.Application/Capture/GameActionCoordinator.cs
+index e4fa949..3373d9c 100644
+--- a/src/ExileLens.Application/Capture/GameActionCoordinator.cs
++++ b/src/ExileLens.Application/Capture/GameActionCoordinator.cs
+@@ -67,6 +67,7 @@ public sealed class GameActionCoordinator : IDisposable
+     private readonly ISettingsService _settings;
+     private readonly IOverlayService _overlay;
+     private readonly IChatCommandService _chat;
++    private readonly IUrlLauncher _urls;
+     private readonly ILogger<GameActionCoordinator> _logger;
+     private int _busy;
+     private long _lastChatAt;
+@@ -91,6 +92,7 @@ public sealed class GameActionCoordinator : IDisposable
+         ISettingsService settings,
+         IOverlayService overlay,
+         IChatCommandService chat,
++        IUrlLauncher urls,
+         ILogger<GameActionCoordinator> logger)
+     {
+         _hotkeys = hotkeys;
+@@ -107,6 +109,7 @@ public sealed class GameActionCoordinator : IDisposable
+         _settings = settings;
+         _overlay = overlay;
+         _chat = chat;
++        _urls = urls;
+         _logger = logger;
+     }
+ 
+@@ -132,6 +135,7 @@ public sealed class GameActionCoordinator : IDisposable
+                      (HotkeyAction.PriceCheck, g.PriceCheckHotkey),
+                      (HotkeyAction.MapCheck, g.MapCheckHotkey),
+                      (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey),
++                     (HotkeyAction.WikiLookup, g.WikiLookupHotkey),
+                  })
+         {
+             if (string.IsNullOrWhiteSpace(text))
+@@ -168,6 +172,7 @@ public sealed class GameActionCoordinator : IDisposable
+     {
+         HotkeyAction.PriceCheck => "Price check",
+         HotkeyAction.MapCheck => "Map modifier check",
++        HotkeyAction.WikiLookup => "Wiki lookup",
+         _ => "Close overlay",
+     };
+ 
+@@ -401,6 +406,12 @@ public sealed class GameActionCoordinator : IDisposable
+             return;
+         }
+ 
++        if (action == HotkeyAction.WikiLookup)
++        {
++            OpenReference(item, gameId, window, cursor);
++            return;
++        }
++
+         if (action == HotkeyAction.MapCheck)
+         {
+             if (!MapModifierAnalyzer.IsMapLike(item))
+@@ -431,6 +442,22 @@ public sealed class GameActionCoordinator : IDisposable
+         _overlay.ShowPriceCheck(session, window, cursor);
+     }
+ 
++    /// <summary>Opens the item's page on the chosen reference site; a notice explains when that is not possible.</summary>
++    private void OpenReference(ParsedItem item, GameId game, GameWindowInfo window, PixelPoint? cursor)
++    {
++        var site = _settings.Current.General.ReferenceSite;
++        if (ItemReference.Url(game, item, site) is not { } url)
++        {
++            _overlay.ShowNotice("No page to open", $"{item.DisplayName} has no name to look up.", window, cursor);
++            return;
++        }
++
++        if (!_urls.Open(url))
++        {
++            _overlay.ShowNotice("Could not open the browser", url, window, cursor);
++        }
++    }
++
+     public void Dispose()
+     {
+         _hotkeys.HotkeyPressed -= OnHotkeyPressed;
+diff --git a/src/ExileLens.Application/Platform/PlatformAbstractions.cs b/src/ExileLens.Application/Platform/PlatformAbstractions.cs
+index 451c085..b67e4d0 100644
+--- a/src/ExileLens.Application/Platform/PlatformAbstractions.cs
++++ b/src/ExileLens.Application/Platform/PlatformAbstractions.cs
+@@ -116,6 +116,16 @@ public enum HotkeyAction
+     PriceCheck,
+     MapCheck,
+     CloseOverlay,
++
++    /// <summary>Opens the hovered item's page on the wiki or poedb (see <c>GeneralSettings.ReferenceSite</c>).</summary>
++    WikiLookup,
++}
++
++/// <summary>Opens web pages in the user's default browser.</summary>
++public interface IUrlLauncher
++{
++    /// <summary>Opens an absolute http(s) URL; false when it was refused or could not be opened.</summary>
++    bool Open(string url);
+ }
+ 
+ public sealed class HotkeyPressedEventArgs(KeyChord chord) : EventArgs
+diff --git a/src/ExileLens.Application/Settings/AppSettings.cs b/src/ExileLens.Application/Settings/AppSettings.cs
+index bb0c766..dd3437c 100644
+--- a/src/ExileLens.Application/Settings/AppSettings.cs
++++ b/src/ExileLens.Application/Settings/AppSettings.cs
+@@ -48,6 +48,9 @@ public sealed class GeneralSettings
+ {
+     public GameSelection Game { get; set; } = GameSelection.Auto;
+     public GameId PreferredGame { get; set; } = GameId.Poe2;
++
++    /// <summary>Site the wiki lookup shortcut opens.</summary>
++    public ItemReferenceSite ReferenceSite { get; set; } = ItemReferenceSite.Wiki;
+     public bool StartWithSystem { get; set; }
+     public bool StartMinimized { get; set; }
+     public bool MinimizeToTray { get; set; } = true;
+@@ -212,5 +215,10 @@ public sealed class GameSettings
+     public string MapCheckHotkey { get; set; } = "Alt+D";
+     public string CloseOverlayHotkey { get; set; } = "Escape";
+ 
++    /// <summary>Opens the hovered item on the reference site (wiki or poedb). Empty disables it.</summary>
++    public string WikiLookupHotkey { get; set; } = DefaultWikiLookupHotkey;
++
++    public const string DefaultWikiLookupHotkey = "Alt+W";
++
+     public static GameSettings CreateDefault(GameId game) => new();
+ }
+diff --git a/src/ExileLens.Core/Items/ItemReference.cs b/src/ExileLens.Core/Items/ItemReference.cs
+new file mode 100644
+index 0000000..9af1699
+--- /dev/null
++++ b/src/ExileLens.Core/Items/ItemReference.cs
+@@ -0,0 +1,51 @@
++namespace ExileLens.Core.Items;
++
++/// <summary>Reference site the wiki lookup shortcut opens.</summary>
++public enum ItemReferenceSite
++{
++    /// <summary>Community wiki: poewiki.net (PoE 1), poe2wiki.net (PoE 2).</summary>
++    Wiki = 0,
++
++    /// <summary>Game data browser: poedb.tw (PoE 1), poe2db.tw (PoE 2).</summary>
++    PoeDb = 1,
++}
++
++/// <summary>Builds the reference page URL of a copied item: the unique's own page, otherwise its base type's.</summary>
++public static class ItemReference
++{
++    private const string Poe1Wiki = "https://www.poewiki.net/wiki/";
++    private const string Poe2Wiki = "https://www.poe2wiki.net/wiki/";
++    private const string Poe1Db = "https://poedb.tw/us/";
++    private const string Poe2Db = "https://poe2db.tw/us/";
++
++    /// <summary>
++    /// Name the reference sites file the item under: an identified unique's name (a Foulborn copy under the plain unique),
++    /// otherwise the base type (rares and magic items have random names; an unidentified unique shows only its base).
++    /// Null when the item has no usable name.
++    /// </summary>
++    public static string? PageName(ParsedItem item)
++    {
++        var name = item.Rarity == ItemRarity.Unique ? item.TradeName ?? item.Name ?? item.BaseType : item.BaseType;
++        name = name?.Trim();
++        return string.IsNullOrEmpty(name) ? null : name;
++    }
++
++    /// <summary>Page of the item on the chosen site for its game; null when the item has no usable name.</summary>
++    public static string? Url(GameId game, ParsedItem item, ItemReferenceSite site)
++    {
++        if (PageName(item) is not { } name)
++        {
++            return null;
++        }
++
++        return site switch
++        {
++            // MediaWiki titles: spaces as underscores, everything else percent-encoded (apostrophes resolve as %27).
++            ItemReferenceSite.Wiki => (game == GameId.Poe2 ? Poe2Wiki : Poe1Wiki) + Uri.EscapeDataString(name.Replace(' ', '_')),
++
++            // poedb slugs drop apostrophes ("Kaom's Heart" → "Kaoms_Heart").
++            _ => (game == GameId.Poe2 ? Poe2Db : Poe1Db)
++                 + Uri.EscapeDataString(name.Replace("'", string.Empty, StringComparison.Ordinal).Replace(' ', '_')),
++        };
++    }
++}
+diff --git a/tests/ExileLens.Tests/ServiceTests.cs b/tests/ExileLens.Tests/ServiceTests.cs
+index 5b7342e..f9bc02a 100644
+--- a/tests/ExileLens.Tests/ServiceTests.cs
++++ b/tests/ExileLens.Tests/ServiceTests.cs
+@@ -205,7 +205,7 @@ public sealed class SettingsTests
+     [TestMethod]
+     public void ShortcutConflictsAreReported()
+     {
+-        var g = new GameSettings { PriceCheckHotkey = "Ctrl+D", MapCheckHotkey = "ctrl + d", CloseOverlayHotkey = "Ctrl+C" };
++        var g = new GameSettings { PriceCheckHotkey = "Ctrl+D", MapCheckHotkey = "ctrl + d", CloseOverlayHotkey = "Ctrl+C", WikiLookupHotkey = "" };
+         var errors = Application.Capture.GameActionCoordinator.Validate(g, out var chords);
+         Assert.AreEqual(1, chords.Count);
+         StringAssert.Contains(errors[Application.Platform.HotkeyAction.MapCheck], "already used");
+diff --git a/tests/ExileLens.Tests/WikiLookupTests.cs b/tests/ExileLens.Tests/WikiLookupTests.cs
+new file mode 100644
+index 0000000..c6fd819
+--- /dev/null
++++ b/tests/ExileLens.Tests/WikiLookupTests.cs
+@@ -0,0 +1,127 @@
++using System.Text.Json;
++using System.Xml.Linq;
++using ExileLens.Application.Capture;
++using ExileLens.Application.Chat;
++using ExileLens.Application.Platform;
++using ExileLens.Application.Settings;
++using ExileLens.Application.Storage;
++using ExileLens.Core.Items;
++
++namespace ExileLens.Tests;
++
++/// <summary>The wiki lookup shortcut: which page an item opens, its default binding and its settings.</summary>
++[TestClass]
++public sealed class WikiLookupTests
++{
++    private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
++
++    [TestMethod]
++    [DataRow("poe1/unique-amulet.txt", GameId.Poe1, "Astramentis")]
++    [DataRow("poe1/foulborn-unique-belt-mutated.txt", GameId.Poe1, "Soul Tether")]
++    [DataRow("poe1/unidentified-unique-bow.txt", GameId.Poe1, "Imperial Bow")]
++    [DataRow("poe1/rare-gloves.txt", GameId.Poe1, "Sorcerer Gloves")]
++    [DataRow("poe1/divination-card-doedres-madness.txt", GameId.Poe1, "Doedre's Madness")]
++    [DataRow("poe1/imbued-transfigured-gem.txt", GameId.Poe1, "Arc of Oscillating")]
++    [DataRow("poe2/exalted-orb.txt", GameId.Poe2, "Exalted Orb")]
++    [DataRow("poe2/rare-ring-simple.txt", GameId.Poe2, "Gold Ring")]
++    public void PageIsTheUniqueOrTheBaseType(string fixture, GameId game, string expected) =>
++        Assert.AreEqual(expected, ItemReference.PageName(Fixture.Parse(fixture, game)));
++
++    [TestMethod]
++    public void WikiUrlsUseUnderscoresAndEncodeTheRest()
++    {
++        var card = Fixture.Parse("poe1/divination-card-doedres-madness.txt", GameId.Poe1);
++        var orb = Fixture.Parse("poe2/exalted-orb.txt", GameId.Poe2);
++
++        Assert.AreEqual("https://www.poewiki.net/wiki/Doedre%27s_Madness", ItemReference.Url(GameId.Poe1, card, ItemReferenceSite.Wiki));
++        Assert.AreEqual("https://www.poe2wiki.net/wiki/Exalted_Orb", ItemReference.Url(GameId.Poe2, orb, ItemReferenceSite.Wiki));
++    }
++
++    [TestMethod]
++    public void PoedbUrlsDropApostrophes()
++    {
++        var card = Fixture.Parse("poe1/divination-card-doedres-madness.txt", GameId.Poe1);
++        var orb = Fixture.Parse("poe2/exalted-orb.txt", GameId.Poe2);
++
++        Assert.AreEqual("https://poedb.tw/us/Doedres_Madness", ItemReference.Url(GameId.Poe1, card, ItemReferenceSite.PoeDb));
++        Assert.AreEqual("https://poe2db.tw/us/Exalted_Orb", ItemReference.Url(GameId.Poe2, orb, ItemReferenceSite.PoeDb));
++    }
++
++    [TestMethod]
++    public void UrlIsAbsoluteHttps()
++    {
++        var item = Fixture.Parse("poe1/foulborn-unique-belt-mutated.txt", GameId.Poe1);
++        foreach (var site in Enum.GetValues<ItemReferenceSite>())
++        {
++            Assert.IsTrue(Uri.TryCreate(ItemReference.Url(GameId.Poe1, item, site), UriKind.Absolute, out var uri));
++            Assert.AreEqual(Uri.UriSchemeHttps, uri!.Scheme);
++            Assert.IsTrue(uri.AbsoluteUri.EndsWith("Soul_Tether", StringComparison.Ordinal), "a Foulborn copy opens the plain unique");
++        }
++    }
++
++    [TestMethod]
++    public void AltWIsTheDefaultAndCanBeCleared()
++    {
++        var g = new GameSettings();
++        Assert.AreEqual("Alt+W", g.WikiLookupHotkey);
++        var errors = GameActionCoordinator.Validate(g, out var chords);
++        Assert.AreEqual(0, errors.Count, "the defaults do not clash");
++        Assert.AreEqual(new KeyChord(HotkeyModifiers.Alt, "W"), chords[HotkeyAction.WikiLookup]);
++        Assert.AreEqual(4, chords.Count);
++
++        g.WikiLookupHotkey = "";
++        GameActionCoordinator.Validate(g, out chords);
++        Assert.IsFalse(chords.ContainsKey(HotkeyAction.WikiLookup));
++        Assert.AreEqual("Wiki lookup", GameActionCoordinator.Describe(HotkeyAction.WikiLookup));
++    }
++
++    [TestMethod]
++    public void ClashWithAnotherShortcutIsReported()
++    {
++        var g = new GameSettings { WikiLookupHotkey = "alt + d" };
++
++        var errors = GameActionCoordinator.Validate(g, out var chords);
++
++        StringAssert.Contains(errors[HotkeyAction.WikiLookup], "Map modifier check");
++        Assert.IsFalse(chords.ContainsKey(HotkeyAction.WikiLookup));
++    }
++
++    [TestMethod]
++    public void ChatCommandOnTheLookupKeyIsAConflict()
++    {
++        var settings = new AppSettings();
++        var command = new ChatCommand { Text = "/hideout", Hotkey = "Alt+W" };
++        settings.Chat.Commands = [.. settings.Chat.Commands, command];
++
++        var errors = ChatCommandRules.Validate(settings, out _);
++
++        StringAssert.Contains(errors[command], "Wiki lookup");
++    }
++
++    [TestMethod]
++    public void SettingsKeepTheSiteAndOlderFilesGetTheDefaults()
++    {
++        var settings = new AppSettings();
++        Assert.AreEqual(ItemReferenceSite.Wiki, settings.General.ReferenceSite);
++        settings.General.ReferenceSite = ItemReferenceSite.PoeDb;
++
++        var json = JsonSerializer.Serialize(settings, AppJsonContext.Default.AppSettings);
++        StringAssert.Contains(json, "\"referenceSite\": \"PoeDb\"");
++        Assert.AreEqual(ItemReferenceSite.PoeDb, JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings)!.General.ReferenceSite);
++
++        var old = JsonSerializer.Deserialize("""{ "schemaVersion": 1, "poe1": { "priceCheckHotkey": "Ctrl+D" } }""", AppJsonContext.Default.AppSettings)!;
++        Assert.AreEqual("Alt+W", old.For(GameId.Poe1).WikiLookupHotkey);
++        Assert.AreEqual(ItemReferenceSite.Wiki, old.General.ReferenceSite);
++    }
++
++    [TestMethod]
++    public void SettingsPageOffersTheShortcutAndTheSite()
++    {
++        var view = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Views", "SettingsView.axaml"));
++
++        var box = view.Descendants(Avalonia + "TextBox").Single(t => (string?)t.Attribute("Text") == "{Binding WikiLookupHotkey}");
++        Assert.AreEqual("shortcut", (string?)box.Attribute("Classes"), "captures the key combination like the other shortcuts");
++        Assert.IsTrue(view.Descendants(Avalonia + "ComboBox").Any(c =>
++            (string?)c.Attribute("ItemsSource") == "{Binding ReferenceSites}" && (string?)c.Attribute("SelectedItem") == "{Binding ReferenceSite}"));
++    }
++}
+-- 
+2.43.0
+

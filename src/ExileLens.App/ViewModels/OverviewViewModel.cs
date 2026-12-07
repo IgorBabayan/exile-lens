@@ -146,9 +146,18 @@ public sealed partial class OverviewViewModel : PageViewModel
         var game = _detection.Resolve(null);
         var g = _settings.Current.For(game);
         var errors = _coordinator.RegistrationErrors;
-        var rows = new List<ShortcutRow>(3);
-        foreach (var (action, text) in new[] { (HotkeyAction.PriceCheck, g.PriceCheckHotkey), (HotkeyAction.MapCheck, g.MapCheckHotkey), (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey) })
+        var rows = new List<ShortcutRow>(4);
+        foreach (var (action, text) in new[]
+                 {
+                     (HotkeyAction.PriceCheck, g.PriceCheckHotkey), (HotkeyAction.MapCheck, g.MapCheckHotkey),
+                     (HotkeyAction.WikiLookup, g.WikiLookupHotkey), (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey),
+                 })
         {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                continue; // a cleared shortcut (the wiki lookup can be turned off) is not listed
+            }
+
             var chord = KeyChord.TryParse(text, out var c) ? c.ToString() : text;
             rows.Add(new ShortcutRow(GameActionCoordinator.Describe(action), chord, errors.GetValueOrDefault(action)));
         }

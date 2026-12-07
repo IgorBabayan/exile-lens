@@ -177,6 +177,18 @@
             <TextBox Classes="shortcut" Text="{Binding MapCheckHotkey}" Width="200" IsReadOnly="True" />
           </StackPanel>
           <StackPanel Classes="row">
+            <TextBlock Classes="label" Text="Wiki lookup" />
+            <TextBox Classes="shortcut" Text="{Binding WikiLookupHotkey}" Width="200" IsReadOnly="True" />
+          </StackPanel>
+          <StackPanel Classes="row">
+            <TextBlock Classes="label" Text="Wiki lookup opens" />
+            <ComboBox ItemsSource="{Binding ReferenceSites}" SelectedItem="{Binding ReferenceSite}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReferenceSiteOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Classes="row">
             <TextBlock Classes="label" Text="Close overlay" />
             <TextBox Classes="shortcut" Text="{Binding CloseOverlayHotkey}" Width="200" IsReadOnly="True" />
             <Button Content="Reset to defaults" Command="{Binding ResetShortcutsCommand}" />

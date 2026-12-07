@@ -24,6 +24,8 @@ public sealed record ThemeOption(ThemeMode Value, string Label);
 
 public sealed record PlacementOption(OverlayPlacement Value, string Label);
 
+public sealed record ReferenceSiteOption(ItemReferenceSite Value, string Label);
+
 public sealed record ListingStatusOption(TradeListingStatus Value, string Label);
 
 /// <summary>Drop-down row for a trade buyout currency; icons arrive asynchronously after the page is first shown.</summary>
@@ -94,6 +96,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         new(OverlayPlacement.LeftOfGame, "Left side of the game"),
         new(OverlayPlacement.RightOfGame, "Right side of the game"),
         new(OverlayPlacement.CenterOfGame, "Center of the game"),
+    ];
+
+    public IReadOnlyList<ReferenceSiteOption> ReferenceSites { get; } =
+    [
+        new(ItemReferenceSite.Wiki, "Community wiki (poewiki / poe2wiki)"),
+        new(ItemReferenceSite.PoeDb, "poedb (poedb.tw / poe2db.tw)"),
     ];
 
     public IReadOnlyList<string> Languages { get; } = ["English"];
@@ -212,6 +220,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(PriceCheckHotkey));
         OnPropertyChanged(nameof(MapCheckHotkey));
         OnPropertyChanged(nameof(CloseOverlayHotkey));
+        OnPropertyChanged(nameof(WikiLookupHotkey));
     }
 
     public string PriceCheckHotkey { get => G.PriceCheckHotkey; set => SetShortcut(g => g.PriceCheckHotkey = value); }
@@ -220,12 +229,25 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public string CloseOverlayHotkey { get => G.CloseOverlayHotkey; set => SetShortcut(g => g.CloseOverlayHotkey = value); }
 
+    public string WikiLookupHotkey { get => G.WikiLookupHotkey; set => SetShortcut(g => g.WikiLookupHotkey = value); }
+
+    /// <summary>Site the wiki lookup shortcut opens (shared by both games).</summary>
+    public ReferenceSiteOption ReferenceSite
+    {
+        get => ReferenceSites.First(o => o.Value == _settings.Current.General.ReferenceSite);
+        set => Set(s => s.General.ReferenceSite = value.Value);
+    }
+
     private GameSettings G => _settings.Current.For(ShortcutGame.Game);
 
     private void SetShortcut(Action<GameSettings> mutate, [CallerMemberName] string? name = null)
     {
         // Validate on a copy so conflicts are reported before they take effect.
-        var copy = new GameSettings { PriceCheckHotkey = G.PriceCheckHotkey, MapCheckHotkey = G.MapCheckHotkey, CloseOverlayHotkey = G.CloseOverlayHotkey };
+        var copy = new GameSettings
+        {
+            PriceCheckHotkey = G.PriceCheckHotkey, MapCheckHotkey = G.MapCheckHotkey, CloseOverlayHotkey = G.CloseOverlayHotkey,
+            WikiLookupHotkey = G.WikiLookupHotkey,
+        };
         mutate(copy);
         var errors = GameActionCoordinator.Validate(copy, out _);
         ShortcutError = errors.Count == 0 ? null : string.Join(Environment.NewLine, errors.Select(e => $"{GameActionCoordinator.Describe(e.Key)}: {e.Value}"));
@@ -249,6 +271,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             g.PriceCheckHotkey = "Ctrl+D";
             g.MapCheckHotkey = "Alt+D";
             g.CloseOverlayHotkey = "Escape";
+            g.WikiLookupHotkey = GameSettings.DefaultWikiLookupHotkey;
         });
         ShortcutError = null;
         OnShortcutGameChanged(ShortcutGame);

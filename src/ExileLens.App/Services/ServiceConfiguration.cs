@@ -48,6 +48,7 @@ internal static class ServiceConfiguration
 
         services.AddSingleton<AvaloniaClipboardService>();
         services.AddSingleton<IClipboardService>(sp => sp.GetRequiredService<AvaloniaClipboardService>());
+        services.AddSingleton<IUrlLauncher, BrowserUrlLauncher>();
         services.AddSingleton<DangerPalette>();
         services.AddSingleton<ItemIconLoader>();
         services.AddSingleton<CurrencyIconProvider>();

@@ -67,6 +67,7 @@ public sealed class GameActionCoordinator : IDisposable
     private readonly ISettingsService _settings;
     private readonly IOverlayService _overlay;
     private readonly IChatCommandService _chat;
+    private readonly IUrlLauncher _urls;
     private readonly ILogger<GameActionCoordinator> _logger;
     private int _busy;
     private long _lastChatAt;
@@ -91,6 +92,7 @@ public sealed class GameActionCoordinator : IDisposable
         ISettingsService settings,
         IOverlayService overlay,
         IChatCommandService chat,
+        IUrlLauncher urls,
         ILogger<GameActionCoordinator> logger)
     {
         _hotkeys = hotkeys;
@@ -107,6 +109,7 @@ public sealed class GameActionCoordinator : IDisposable
         _settings = settings;
         _overlay = overlay;
         _chat = chat;
+        _urls = urls;
         _logger = logger;
     }
 
@@ -132,6 +135,7 @@ public sealed class GameActionCoordinator : IDisposable
                      (HotkeyAction.PriceCheck, g.PriceCheckHotkey),
                      (HotkeyAction.MapCheck, g.MapCheckHotkey),
                      (HotkeyAction.CloseOverlay, g.CloseOverlayHotkey),
+                     (HotkeyAction.WikiLookup, g.WikiLookupHotkey),
                  })
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -168,6 +172,7 @@ public sealed class GameActionCoordinator : IDisposable
     {
         HotkeyAction.PriceCheck => "Price check",
         HotkeyAction.MapCheck => "Map modifier check",
+        HotkeyAction.WikiLookup => "Wiki lookup",
         _ => "Close overlay",
     };
 
@@ -401,6 +406,12 @@ public sealed class GameActionCoordinator : IDisposable
             return;
         }
 
+        if (action == HotkeyAction.WikiLookup)
+        {
+            OpenReference(item, gameId, window, cursor);
+            return;
+        }
+
         if (action == HotkeyAction.MapCheck)
         {
             if (!MapModifierAnalyzer.IsMapLike(item))
@@ -429,6 +440,22 @@ public sealed class GameActionCoordinator : IDisposable
         var league = _leagues.GetActiveLeague(gameId);
         var session = _pricing.CreateSession(item, module, league);
         _overlay.ShowPriceCheck(session, window, cursor);
+    }
+
+    /// <summary>Opens the item's page on the chosen reference site; a notice explains when that is not possible.</summary>
+    private void OpenReference(ParsedItem item, GameId game, GameWindowInfo window, PixelPoint? cursor)
+    {
+        var site = _settings.Current.General.ReferenceSite;
+        if (ItemReference.Url(game, item, site) is not { } url)
+        {
+            _overlay.ShowNotice("No page to open", $"{item.DisplayName} has no name to look up.", window, cursor);
+            return;
+        }
+
+        if (!_urls.Open(url))
+        {
+            _overlay.ShowNotice("Could not open the browser", url, window, cursor);
+        }
     }
 
     public void Dispose()

@@ -205,7 +205,7 @@ public sealed class SettingsTests
     [TestMethod]
     public void ShortcutConflictsAreReported()
     {
-        var g = new GameSettings { PriceCheckHotkey = "Ctrl+D", MapCheckHotkey = "ctrl + d", CloseOverlayHotkey = "Ctrl+C" };
+        var g = new GameSettings { PriceCheckHotkey = "Ctrl+D", MapCheckHotkey = "ctrl + d", CloseOverlayHotkey = "Ctrl+C", WikiLookupHotkey = "" };
         var errors = Application.Capture.GameActionCoordinator.Validate(g, out var chords);
         Assert.AreEqual(1, chords.Count);
         StringAssert.Contains(errors[Application.Platform.HotkeyAction.MapCheck], "already used");

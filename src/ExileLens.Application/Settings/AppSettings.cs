@@ -48,6 +48,9 @@ public sealed class GeneralSettings
 {
     public GameSelection Game { get; set; } = GameSelection.Auto;
     public GameId PreferredGame { get; set; } = GameId.Poe2;
+
+    /// <summary>Site the wiki lookup shortcut opens.</summary>
+    public ItemReferenceSite ReferenceSite { get; set; } = ItemReferenceSite.Wiki;
     public bool StartWithSystem { get; set; }
     public bool StartMinimized { get; set; }
     public bool MinimizeToTray { get; set; } = true;
@@ -211,6 +214,11 @@ public sealed class GameSettings
     public string PriceCheckHotkey { get; set; } = "Ctrl+D";
     public string MapCheckHotkey { get; set; } = "Alt+D";
     public string CloseOverlayHotkey { get; set; } = "Escape";
+
+    /// <summary>Opens the hovered item on the reference site (wiki or poedb). Empty disables it.</summary>
+    public string WikiLookupHotkey { get; set; } = DefaultWikiLookupHotkey;
+
+    public const string DefaultWikiLookupHotkey = "Alt+W";
 
     public static GameSettings CreateDefault(GameId game) => new();
 }
