@@ -37,6 +37,7 @@ public sealed class AppSettings
     public RewardSettings Rewards { get; set; } = new();
     public HistorySettings History { get; set; } = new();
     public ChatSettings Chat { get; set; } = new();
+    public ReportingSettings Reporting { get; set; } = new();
     public GameSettings Poe1 { get; set; } = GameSettings.CreateDefault(GameId.Poe1);
     public GameSettings Poe2 { get; set; } = GameSettings.CreateDefault(GameId.Poe2);
 
@@ -147,6 +148,28 @@ public sealed class HistorySettings
 {
     public int MaxPriceChecks { get; set; } = 200;
     public int MaxMapChecks { get; set; } = 200;
+}
+
+public sealed class ReportingSettings
+{
+    /// <summary>
+    /// Built-in report endpoint: FormSubmit's AJAX API, which mails each JSON post to the maintainer. After the address
+    /// is confirmed, FormSubmit offers a random alias that can replace the address in this URL.
+    /// </summary>
+    public const string DefaultEndpointUrl = "https://formsubmit.co/ajax/support.exile-lens@proton.me";
+
+    /// <summary>Opt-in: report price checks that failed (market unavailable) or found no listings, with the item text.</summary>
+    public bool SendFailedPriceChecks { get; set; }
+
+    /// <summary>Optional HTTPS endpoint overriding <see cref="DefaultEndpointUrl"/> (hand-edited settings file only).</summary>
+    public string? EndpointUrl { get; set; }
+
+    /// <summary>The endpoint reports go to; null when the configured URL is not an absolute HTTPS URL.</summary>
+    public Uri? ResolveEndpoint()
+    {
+        var url = string.IsNullOrWhiteSpace(EndpointUrl) ? DefaultEndpointUrl : EndpointUrl.Trim();
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri : null;
+    }
 }
 
 public sealed class ChatSettings

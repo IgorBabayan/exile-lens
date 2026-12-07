@@ -453,6 +453,12 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool EnableModifiersByDefault { get => _settings.Current.Trade.EnableModifiersByDefault; set => Set(s => s.Trade.EnableModifiersByDefault = value); }
 
+    public bool SendFailedPriceChecks
+    {
+        get => _settings.Current.Reporting.SendFailedPriceChecks;
+        set => Set(s => s.Reporting.SendFailedPriceChecks = value);
+    }
+
     public string NinjaBaseUrl
     {
         get => _settings.Current.Trade.NinjaBaseUrl ?? string.Empty;

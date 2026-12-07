@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using ExileLens.Application.Games;
 using ExileLens.Application.Market;
+using ExileLens.Application.Reporting;
 using ExileLens.Application.Settings;
 using ExileLens.Core.Economy;
 using ExileLens.Core.Items;
@@ -29,6 +30,18 @@ public sealed record RewardSummary(
     ValueComparison? Comparison,
     DustEstimate? Dust = null);
 
+/// <summary>Why a price check produced no market data; <see cref="None"/> when the search itself succeeded.</summary>
+public enum PriceCheckFailure
+{
+    None,
+
+    /// <summary>Network error, timeout or unreadable response from the market or trade API.</summary>
+    MarketUnavailable,
+
+    /// <summary>The trade API rate limit is in effect; the search was not sent.</summary>
+    RateLimited,
+}
+
 public sealed record PriceCheckResult(
     PriceEstimate Estimate,
     IReadOnlyList<MarketListing> Listings,
@@ -37,7 +50,15 @@ public sealed record PriceCheckResult(
     string? Error,
     bool FromCache,
     TimeSpan NetworkTime,
-    string? IconUrl = null);
+    string? IconUrl = null,
+    PriceCheckFailure Failure = PriceCheckFailure.None)
+{
+    /// <summary>
+    /// True when the estimate describes real market data; false after a failure, whose placeholder estimate carries
+    /// no meaningful source or data age.
+    /// </summary>
+    public bool HasMarketData => Failure == PriceCheckFailure.None;
+}
 
 public interface IPriceEstimationService
 {
@@ -94,6 +115,7 @@ public sealed class PriceCheckService : IPriceEstimationService
     private readonly IMemoryCache _cache;
     private readonly TimeProvider _time;
     private readonly ILogger<PriceCheckService> _logger;
+    private readonly IFailedPriceCheckReporter? _failureReporter;
     private readonly ConcurrentDictionary<string, Lazy<Task<(PriceEstimate, IReadOnlyList<MarketListing>, string?)>>> _inflight = new();
     private readonly ConcurrentDictionary<GameId, StatIndex> _statIndexes = new();
     private readonly ConcurrentDictionary<GameId, IReadOnlyDictionary<string, string[]>> _uniques = new();
@@ -117,7 +139,8 @@ public sealed class PriceCheckService : IPriceEstimationService
         ISettingsService settings,
         IMemoryCache cache,
         TimeProvider time,
-        ILogger<PriceCheckService> logger)
+        ILogger<PriceCheckService> logger,
+        IFailedPriceCheckReporter? failureReporter = null)
     {
         _trade = trade;
         _tradeData = tradeData;
@@ -128,6 +151,7 @@ public sealed class PriceCheckService : IPriceEstimationService
         _cache = cache;
         _time = time;
         _logger = logger;
+        _failureReporter = failureReporter;
     }
 
     /// <summary>Warm-up: loads the stat index so later sessions get modifier filters immediately.</summary>
@@ -343,6 +367,14 @@ public sealed class PriceCheckService : IPriceEstimationService
 
     public async Task<PriceCheckResult> RunAsync(PriceCheckSession session, CancellationToken cancellationToken)
     {
+        var result = await RunCoreAsync(session, cancellationToken).ConfigureAwait(false);
+        // Never blocks: a disabled reporter returns after one settings read, an enabled one only queues the report.
+        _failureReporter?.Report(session, result);
+        return result;
+    }
+
+    private async Task<PriceCheckResult> RunCoreAsync(PriceCheckSession session, CancellationToken cancellationToken)
+    {
         var started = _time.GetTimestamp();
         var rates = await _rates.GetRatesAsync(session.Game, session.League, cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
@@ -387,12 +419,12 @@ public sealed class PriceCheckService : IPriceEstimationService
         }
         catch (TradeRateLimitedException ex)
         {
-            return Failed(session, rates, now, ex.Message, started);
+            return Failed(session, rates, now, PriceCheckFailure.RateLimited, ex.Message, started);
         }
         catch (Exception ex) when (ex is HttpRequestException or MarketUnavailableException or System.Text.Json.JsonException or TimeoutException)
         {
             _logger.LogWarning(ex, "Price check failed for {Item}", session.Item.DisplayName);
-            return Failed(session, rates, now, "Market data is unavailable right now.", started);
+            return Failed(session, rates, now, PriceCheckFailure.MarketUnavailable, "Market data is unavailable right now.", started);
         }
     }
 
@@ -436,9 +468,10 @@ public sealed class PriceCheckService : IPriceEstimationService
     private static string CacheKey(PriceCheckSession session, JsonObject query) =>
         $"{session.Game.Game}|{session.League}|{session.ValuationCurrency}|{query.ToJsonString()}";
 
-    private PriceCheckResult Failed(PriceCheckSession session, CurrencyRates rates, DateTimeOffset now, string message, long started) =>
+    private PriceCheckResult Failed(
+        PriceCheckSession session, CurrencyRates rates, DateTimeOffset now, PriceCheckFailure failure, string message, long started) =>
         new(PriceEstimate.Unavailable(session.ValuationCurrency, "Official trade", now), [], null,
-            ComputeRewards(session, rates, null), message, false, _time.GetElapsedTime(started), PeekIconUrl(session));
+            ComputeRewards(session, rates, null), message, false, _time.GetElapsedTime(started), PeekIconUrl(session), failure);
 
     private static string IconKey(GameId game, ParsedItem item) =>
         item.Rarity == ItemRarity.Unique && item.Name is { Length: > 0 } name

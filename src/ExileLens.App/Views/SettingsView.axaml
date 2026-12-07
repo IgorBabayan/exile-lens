@@ -291,6 +291,9 @@
             <TextBlock Classes="label" Text="poe.ninja proxy (optional)" />
             <TextBox Text="{Binding NinjaBaseUrl}" Width="320" PlaceholderText="https://poe.ninja" />
           </StackPanel>
+          <ToggleSwitch IsChecked="{Binding SendFailedPriceChecks}" OnContent="Report failed price checks to the developer" OffContent="Report failed price checks to the developer" />
+          <TextBlock Classes="caption" TextWrapping="Wrap"
+                     Text="When market data is unavailable or no listings are found, the copied item text, game and league are sent so pricing can be improved. Each item is sent once, at most 20 an hour." />
         </StackPanel>
       </Border>
 

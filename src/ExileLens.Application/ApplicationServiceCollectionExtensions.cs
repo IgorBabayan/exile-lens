@@ -5,6 +5,7 @@ using ExileLens.Application.History;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
 using ExileLens.Application.Pricing;
+using ExileLens.Application.Reporting;
 using ExileLens.Application.Settings;
 using ExileLens.Application.Storage;
 using ExileLens.Core.Items;
@@ -32,6 +33,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<IHistoryService, HistoryService>();
         services.AddSingleton<ILeagueService, LeagueService>();
         services.AddSingleton<ICurrencyConversionService, CurrencyConversionService>();
+        services.AddSingleton<IFailedPriceCheckReporter, FailedPriceCheckReporter>();
         services.AddSingleton<PriceCheckService>();
         services.AddSingleton<IPriceEstimationService>(sp => sp.GetRequiredService<PriceCheckService>());
         services.AddSingleton<IItemCaptureService, ItemCaptureService>();

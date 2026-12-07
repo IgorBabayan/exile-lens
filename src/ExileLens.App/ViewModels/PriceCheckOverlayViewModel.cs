@@ -1062,9 +1062,12 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
                 : result.Error is null ? "No matching listings — not enough market data" : string.Empty;
         }
 
-        PriceNote = e.IsListingPrice
-            ? $"Asking prices, not completed sales · {(result.FromCache ? "cached" : "updated")} {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}"
-            : $"Exchange rate data · updated {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}";
+        // A failed search has no data source or age: the error above is the whole story.
+        PriceNote = !result.HasMarketData
+            ? null
+            : e.IsListingPrice
+                ? $"Asking prices, not completed sales · {(result.FromCache ? "cached" : "updated")} {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}"
+                : $"Exchange rate data · updated {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}";
 
         Listings.Clear();
         var missingIcons = false;
