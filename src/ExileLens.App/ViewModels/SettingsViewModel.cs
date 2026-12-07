@@ -13,6 +13,7 @@ using ExileLens.Application.Platform;
 using ExileLens.Application.Settings;
 using ExileLens.Application.Storage;
 using ExileLens.Application.Updates;
+using ExileLens.Application.Whispers;
 using ExileLens.Core.Items;
 using ExileLens.Core.Trade;
 
@@ -60,9 +61,12 @@ public sealed partial class SettingsViewModel : PageViewModel
         IAutoStartService autoStart,
         IUpdateService updates,
         ITradeDataProvider tradeData,
-        ItemIconLoader icons)
+        ItemIconLoader icons,
+        ITradeWhisperService whispers)
     {
         _settings = settings;
+        _whispers = whispers;
+        whispers.StatusChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(WhisperStatus)));
         _autoStart = autoStart;
         _updates = updates;
         _tradeData = tradeData;
@@ -618,6 +622,52 @@ public sealed partial class SettingsViewModel : PageViewModel
     public SectionRequest SectionRequest { get; } = new();
 
     public void ScrollTo(SettingsSection section) => SectionRequest.Request(section);
+
+    // ---------- Trade whispers ----------
+    private readonly ITradeWhisperService _whispers;
+
+    public bool WhispersEnabled
+    {
+        get => _settings.Current.Whispers.Enabled;
+        set
+        {
+            Set(s => s.Whispers.Enabled = value);
+            OnPropertyChanged(nameof(WhisperStatus));
+        }
+    }
+
+    public string? Poe1LogPath { get => _settings.Current.Whispers.Poe1LogPath; set => Set(s => s.Whispers.Poe1LogPath = Blank(value)); }
+
+    public string? Poe2LogPath { get => _settings.Current.Whispers.Poe2LogPath; set => Set(s => s.Whispers.Poe2LogPath = Blank(value)); }
+
+    public string ThanksMessage { get => _settings.Current.Whispers.ThanksMessage; set => Set(s => s.Whispers.ThanksMessage = value ?? string.Empty); }
+
+    public string SoldMessage { get => _settings.Current.Whispers.SoldMessage; set => Set(s => s.Whispers.SoldMessage = value ?? string.Empty); }
+
+    public string BusyMessage { get => _settings.Current.Whispers.BusyMessage; set => Set(s => s.Whispers.BusyMessage = value ?? string.Empty); }
+
+    public decimal? WhisperExpireMinutes
+    {
+        get => _settings.Current.Whispers.ExpireMinutes;
+        set => Set(s => s.Whispers.ExpireMinutes = (int)Math.Clamp(value ?? WhisperSettings.DefaultExpireMinutes, 1, WhisperSettings.MaxExpireMinutes));
+    }
+
+    /// <summary>Which Client.txt is followed per game, or that none was found.</summary>
+    public string WhisperStatus
+    {
+        get
+        {
+            if (!WhispersEnabled)
+            {
+                return "Off";
+            }
+
+            var lines = GameOptions.Select(o => $"{o.Name}: {(_whispers.WatchedPath(o.Game) is { } path ? path : "Client.txt not found — set its path below")}");
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private void Set(Action<AppSettings> mutate, [CallerMemberName] string? name = null)
     {

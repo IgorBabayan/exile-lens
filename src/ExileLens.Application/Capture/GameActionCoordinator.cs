@@ -442,6 +442,61 @@ public sealed class GameActionCoordinator : IDisposable
         _overlay.ShowPriceCheck(session, window, cursor);
     }
 
+    /// <summary>
+    /// Sends a chat command to the running game on behalf of an overlay button (a trade toast reply). The game is given
+    /// focus first when the click left it in the background; nothing is sent unless it really is in the foreground. Shares
+    /// the busy gate with captures and chat shortcuts: they all drive the clipboard and the game's input. Returns
+    /// whether the text was sent.
+    /// </summary>
+    public async Task<bool> SendChatToGameAsync(string text, CancellationToken cancellationToken)
+    {
+        if (!_chat.IsSupported || string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        if (Interlocked.Exchange(ref _busy, 1) == 1)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (_windows.GetActiveGameWindow() is null)
+            {
+                if (_windows.FindGameWindow() is not { } window)
+                {
+                    return false;
+                }
+
+                _windows.FocusWindow(window);
+                for (var i = 0; i < 10 && _windows.GetActiveGameWindow() is null; i++)
+                {
+                    await Task.Delay(FocusPollDelay, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (_windows.GetActiveGameWindow() is null)
+                {
+                    return false;
+                }
+            }
+
+            await _chat.SendAsync(text, send: true, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Chat reply failed");
+            return false;
+        }
+        finally
+        {
+            Volatile.Write(ref _busy, 0);
+        }
+    }
+
+    private static readonly TimeSpan FocusPollDelay = TimeSpan.FromMilliseconds(40);
+
     /// <summary>Opens the item's page on the chosen reference site; a notice explains when that is not possible.</summary>
     private void OpenReference(ParsedItem item, GameId game, GameWindowInfo window, PixelPoint? cursor)
     {

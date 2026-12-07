@@ -309,6 +309,42 @@
         </StackPanel>
       </Border>
 
+      <!-- Trade whispers -->
+      <Border x:Name="SectionWhispers" Classes="panel">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Trade whispers" Classes="subtitle" />
+          <TextBlock Classes="caption" TextWrapping="Wrap"
+                     Text="Buyers' whispers from the trade site are read from the game's log (Client.txt) and shown as a small window with Invite, Trade, Thanks, Kick, Busy and Sold buttons. Nothing is sent until you click one." />
+          <ToggleSwitch IsChecked="{Binding WhispersEnabled}" OnContent="Show trade requests" OffContent="Show trade requests" />
+          <TextBlock Text="{Binding WhisperStatus}" Classes="caption" TextWrapping="Wrap" />
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Path of Exile log" />
+            <TextBox Text="{Binding Poe1LogPath, UpdateSourceTrigger=LostFocus}" Width="420" PlaceholderText="Found automatically" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Path of Exile 2 log" />
+            <TextBox Text="{Binding Poe2LogPath, UpdateSourceTrigger=LostFocus}" Width="420" PlaceholderText="Found automatically" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Thanks message" />
+            <TextBox Text="{Binding ThanksMessage, UpdateSourceTrigger=LostFocus}" Width="300" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Sold message" />
+            <TextBox Text="{Binding SoldMessage, UpdateSourceTrigger=LostFocus}" Width="300" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Busy message" />
+            <TextBox Text="{Binding BusyMessage, UpdateSourceTrigger=LostFocus}" Width="300" />
+          </StackPanel>
+          <StackPanel Classes="row" IsEnabled="{Binding WhispersEnabled}">
+            <TextBlock Classes="label" Text="Drop requests after" />
+            <NumericUpDown Value="{Binding WhisperExpireMinutes}" Minimum="1" Maximum="60" Increment="1" Width="130" FormatString="0" />
+            <TextBlock Text="minutes" Classes="secondary" VerticalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
       <!-- Map modifiers -->
       <Border x:Name="SectionMapModifiers" Classes="panel">
         <StackPanel Spacing="8">

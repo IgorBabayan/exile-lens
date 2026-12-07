@@ -54,6 +54,8 @@ internal static class ServiceConfiguration
         services.AddSingleton<CurrencyIconProvider>();
         services.AddSingleton<OverlayService>();
         services.AddSingleton<IOverlayService>(sp => sp.GetRequiredService<OverlayService>());
+        services.AddSingleton<TradeRequestsViewModel>();
+        services.AddSingleton<TradeToastService>();
 
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<OverviewViewModel>();

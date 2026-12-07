@@ -17,6 +17,7 @@ using ExileLens.Application.Market;
 using ExileLens.Application.Platform;
 using ExileLens.Application.Pricing;
 using ExileLens.Application.Settings;
+using ExileLens.Application.Whispers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -87,6 +88,8 @@ public sealed partial class App : Avalonia.Application
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 services.GetRequiredService<GameActionCoordinator>().Start();
+                services.GetRequiredService<TradeToastService>().Start();
+                services.GetRequiredService<ITradeWhisperService>().Start();
                 services.GetRequiredService<MainWindowViewModel>().OnServicesReady();
                 _tray?.Refresh();
             });

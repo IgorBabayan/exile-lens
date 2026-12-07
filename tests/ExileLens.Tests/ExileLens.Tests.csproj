@@ -26,6 +26,7 @@
     <None Include="..\..\src\ExileLens.App\Views\MainWindow.axaml" Link="Views\MainWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\PriceCheckOverlayView.axaml" Link="Views\PriceCheckOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MapModifiersView.axaml" Link="Views\MapModifiersView.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ExileLens.App\Views\TradeToastWindow.axaml" Link="Views\TradeToastWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Themes\Tokens.axaml" Link="Themes\Tokens.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Themes\Controls.axaml" Link="Themes\Controls.axaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

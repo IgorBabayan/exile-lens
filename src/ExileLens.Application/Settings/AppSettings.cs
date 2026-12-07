@@ -38,6 +38,7 @@ public sealed class AppSettings
     public HistorySettings History { get; set; } = new();
     public ChatSettings Chat { get; set; } = new();
     public ReportingSettings Reporting { get; set; } = new();
+    public WhisperSettings Whispers { get; set; } = new();
     public GameSettings Poe1 { get; set; } = GameSettings.CreateDefault(GameId.Poe1);
     public GameSettings Poe2 { get; set; } = GameSettings.CreateDefault(GameId.Poe2);
 
@@ -173,6 +174,38 @@ public sealed class ReportingSettings
         var url = string.IsNullOrWhiteSpace(EndpointUrl) ? DefaultEndpointUrl : EndpointUrl.Trim();
         return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri : null;
     }
+}
+
+/// <summary>Incoming trade whispers read from the game's Client.txt and shown as toasts with reply buttons.</summary>
+public sealed class WhisperSettings
+{
+    public const string DefaultThanksMessage = "ty, gl";
+    public const string DefaultSoldMessage = "sorry, already sold";
+    public const string DefaultBusyMessage = "busy right now, will invite you soon";
+    public const int DefaultExpireMinutes = 10;
+    public const int MaxExpireMinutes = 60;
+
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Client.txt of Path of Exile; empty finds it from the running game or the usual install folders.</summary>
+    public string? Poe1LogPath { get; set; }
+
+    /// <summary>Client.txt of Path of Exile 2; empty finds it from the running game or the usual install folders.</summary>
+    public string? Poe2LogPath { get; set; }
+
+    /// <summary>Whispered to the buyer by "Thanks" (after the trade).</summary>
+    public string ThanksMessage { get; set; } = DefaultThanksMessage;
+
+    /// <summary>Whispered to the buyer by "Sold".</summary>
+    public string SoldMessage { get; set; } = DefaultSoldMessage;
+
+    /// <summary>Whispered to the buyer by "Busy".</summary>
+    public string BusyMessage { get; set; } = DefaultBusyMessage;
+
+    /// <summary>A request no longer acted on is dropped after this many minutes (1–60).</summary>
+    public int ExpireMinutes { get; set; } = DefaultExpireMinutes;
+
+    public string? LogPathFor(GameId game) => game == GameId.Poe1 ? Poe1LogPath : Poe2LogPath;
 }
 
 public sealed class ChatSettings
