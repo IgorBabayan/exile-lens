@@ -165,6 +165,20 @@ public sealed class PriceTrendTests
         Assert.AreSame(detail.Parent, row.Parent, "shown in the price card, next to the estimate's source");
     }
 
+    [TestMethod]
+    public void OverlayNeverBindsNullSparklinePoints()
+    {
+        // A Polyline bound to null points throws ArgumentNullException('collection') while rendering, even when its row
+        // is hidden, which crashed price checks of items without a trend (e.g. a Crown of Thorns priced from listings).
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "App", "PriceCheckOverlayViewModel.cs.txt"));
+
+        StringAssert.Contains(source, "private IList<Avalonia.Point> _trendPoints = NoTrendPoints;", "starts empty, not null");
+        StringAssert.Contains(source, "private static readonly Avalonia.Point[] NoTrendPoints = [];", "one shared empty sparkline");
+        StringAssert.Contains(source, "TrendPoints = NoTrendPoints;", "clearing the trend resets to the empty sparkline");
+        Assert.IsFalse(source.Contains("TrendPoints = null", StringComparison.Ordinal), "never cleared to null");
+        Assert.IsFalse(source.Contains("IList<Avalonia.Point>? _trendPoints", StringComparison.Ordinal), "not nullable");
+    }
+
     /// <summary>poe.ninja stand-in: the tattoo is listed with a falling sparkline under its own overview.</summary>
     private sealed class NinjaHandler : HttpMessageHandler
     {
