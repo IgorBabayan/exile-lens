@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ExileLens.Application.Capture;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Settings;
 using ExileLens.Application.Whispers;
 using ExileLens.Core.Trade;
@@ -32,7 +33,7 @@ public sealed partial class TradeRequestItemViewModel : ObservableObject
         : Request.Item;
 
     /// <summary>"5 divine" for an item, "for 1 Divine Orb" for an exchange; null when the buyer named no price.</summary>
-    public string? PriceText => Request.PriceText is { } p ? (Request.IsBulk ? "for " + p : p) : null;
+    public string? PriceText => Request.PriceText is { } p ? (Request.IsBulk ? Loc.F(Texts.TradeFor, p) : p) : null;
 
     public string? LocationText => Request.LocationText;
 
@@ -49,7 +50,7 @@ public sealed partial class TradeRequestItemViewModel : ObservableObject
     private bool _buyerArrived;
 
     [ObservableProperty]
-    private string _ageText = "now";
+    private string _ageText = Loc.T(Texts.TradeNow);
 
     [ObservableProperty]
     private string? _error;
@@ -145,7 +146,7 @@ public sealed partial class TradeRequestsViewModel : ObservableObject
         {
             Requests.Move(Requests.IndexOf(existing), 0);
             existing.Refresh();
-            existing.AgeText = "now";
+            existing.AgeText = Loc.T(Texts.TradeNow);
         }
         else
         {
@@ -199,7 +200,7 @@ public sealed partial class TradeRequestsViewModel : ObservableObject
         var text = TradeReplies.Build(reply, row.Entry.Request, _settings.Current.Whispers);
         if (text is null)
         {
-            row.Error = "The buyer's name cannot be used in a chat command.";
+            row.Error = Loc.T(Texts.TradeErrName);
             return;
         }
 
@@ -210,13 +211,13 @@ public sealed partial class TradeRequestsViewModel : ObservableObject
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             if (!await _coordinator.SendChatToGameAsync(text, cts.Token))
             {
-                row.Error = "The game is not running or did not take focus.";
+                row.Error = Loc.T(Texts.TradeErrGame);
                 return;
             }
         }
         catch (OperationCanceledException)
         {
-            row.Error = "The game did not respond in time.";
+            row.Error = Loc.T(Texts.TradeErrTimeout);
             return;
         }
         finally

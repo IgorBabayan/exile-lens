@@ -12,6 +12,7 @@ using ExileLens.App.Views;
 using ExileLens.Application.Capture;
 using ExileLens.Application.Games;
 using ExileLens.Application.History;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
 using ExileLens.Application.Platform;
@@ -48,6 +49,9 @@ public sealed partial class App : Avalonia.Application
 
         // Settings are tiny and needed to style the first frame; everything else loads after the window shows.
         settings.LoadAsync().GetAwaiter().GetResult();
+
+        // Before any view or view model reads a string: the language applies for the whole session.
+        Loc.Use(settings.Current.General.Language);
         ApplyAppearance(settings.Current);
         settings.Changed += (_, _) => Dispatcher.UIThread.Post(() => ApplyAppearance(settings.Current));
 

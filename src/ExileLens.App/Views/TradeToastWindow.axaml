@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:ExileLens.App.Localization"
         xmlns:vm="using:ExileLens.App.ViewModels"
         x:Class="ExileLens.App.Views.TradeToastWindow"
         x:DataType="vm:TradeRequestsViewModel"
@@ -23,9 +24,9 @@
           BoxShadow="0 8 28 0 #3A000000">
     <StackPanel Spacing="8">
       <Grid x:Name="Header" ColumnDefinitions="*,Auto" Background="Transparent" Cursor="SizeAll"
-            ToolTip.Tip="Drag to move">
-        <TextBlock Text="Trade requests" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="icon" Command="{Binding DismissAllCommand}" ToolTip.Tip="Dismiss all">
+            ToolTip.Tip="{loc:Tr common.dragToMove}">
+        <TextBlock Text="{loc:Tr trade.title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="icon" Command="{Binding DismissAllCommand}" ToolTip.Tip="{loc:Tr common.dismissAll}">
           <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconClose}" />
         </Button>
       </Grid>
@@ -43,14 +44,14 @@
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding PriceText}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
                              Margin="8,0,0,0" VerticalAlignment="Center" />
-                  <Button Grid.Column="2" Classes="icon" Command="{Binding DismissCommand}" Margin="6,0,0,0" ToolTip.Tip="Dismiss">
+                  <Button Grid.Column="2" Classes="icon" Command="{Binding DismissCommand}" Margin="6,0,0,0" ToolTip.Tip="{loc:Tr common.dismiss}">
                     <Path Classes="icon" Width="11" Height="11" Data="{StaticResource IconClose}" />
                   </Button>
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="{Binding Buyer}" Classes="secondary" VerticalAlignment="Center" />
                   <Border Classes="badge" Background="{DynamicResource AccentSoftBrush}" IsVisible="{Binding BuyerArrived}">
-                    <TextBlock Text="in your area" FontSize="11" Foreground="{DynamicResource SafeBrush}" />
+                    <TextBlock Text="{loc:Tr trade.inArea}" FontSize="11" Foreground="{DynamicResource SafeBrush}" />
                   </Border>
                   <TextBlock Text="{Binding RepeatText}" Classes="caption" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding AgeText}" Classes="caption" VerticalAlignment="Center" />
@@ -58,12 +59,12 @@
                 <TextBlock Text="{Binding LocationText}" Classes="caption" IsVisible="{Binding HasLocation}" />
                 <TextBlock Text="{Binding Note}" Classes="caption" FontStyle="Italic" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
                 <WrapPanel ItemSpacing="6" LineSpacing="6" Margin="0,2,0,0">
-                  <Button Classes="accent" Content="Invite" Command="{Binding InviteCommand}" ToolTip.Tip="/invite the buyer" />
-                  <Button Content="Trade" Command="{Binding TradeCommand}" ToolTip.Tip="/tradewith the buyer" />
-                  <Button Content="Thanks" Command="{Binding ThanksCommand}" ToolTip.Tip="Whispers your thank-you message and closes the request" />
-                  <Button Content="Kick" Command="{Binding KickCommand}" ToolTip.Tip="/kick the buyer from your party" />
-                  <Button Content="Busy" Command="{Binding BusyCommand}" ToolTip.Tip="Whispers your busy message" />
-                  <Button Content="Sold" Command="{Binding SoldCommand}" ToolTip.Tip="Whispers your sold message and closes the request" />
+                  <Button Classes="accent" Content="{loc:Tr trade.invite}" Command="{Binding InviteCommand}" ToolTip.Tip="{loc:Tr trade.inviteTip}" />
+                  <Button Content="{loc:Tr trade.trade}" Command="{Binding TradeCommand}" ToolTip.Tip="{loc:Tr trade.tradeTip}" />
+                  <Button Content="{loc:Tr trade.thanks}" Command="{Binding ThanksCommand}" ToolTip.Tip="{loc:Tr trade.thanksTip}" />
+                  <Button Content="{loc:Tr trade.kick}" Command="{Binding KickCommand}" ToolTip.Tip="{loc:Tr trade.kickTip}" />
+                  <Button Content="{loc:Tr trade.busy}" Command="{Binding BusyCommand}" ToolTip.Tip="{loc:Tr trade.busyTip}" />
+                  <Button Content="{loc:Tr trade.sold}" Command="{Binding SoldCommand}" ToolTip.Tip="{loc:Tr trade.soldTip}" />
                 </WrapPanel>
                 <TextBlock Text="{Binding Error}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
                            IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

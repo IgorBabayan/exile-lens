@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:ExileLens.App.Localization"
         xmlns:vm="using:ExileLens.App.ViewModels"
         x:Class="ExileLens.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -32,7 +33,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <!-- Toggling never selects the row: the button handles the press before the list sees it. -->
                 <ToggleButton Grid.Column="2" Classes="nav-expander" IsVisible="{Binding HasChildren}"
-                              IsChecked="{Binding IsExpanded}" ToolTip.Tip="Show or hide settings groups">
+                              IsChecked="{Binding IsExpanded}" ToolTip.Tip="{loc:Tr nav.settingsGroups}">
                   <Path Classes="chevron" Data="{StaticResource IconChevron}" />
                 </ToggleButton>
               </Grid>

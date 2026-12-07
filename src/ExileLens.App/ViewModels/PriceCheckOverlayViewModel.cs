@@ -8,6 +8,7 @@ using ExileLens.App.Services;
 using ExileLens.Application.Capture;
 using ExileLens.Application.Games;
 using ExileLens.Application.History;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Platform;
 using ExileLens.Application.Pricing;
 using ExileLens.Application.Settings;
@@ -68,8 +69,8 @@ public sealed partial class FilterItemViewModel : ObservableObject
     public bool HasRoomGroupTitle => RoomGroupTitle is not null;
 
     public string? RoomTip => !IsSearchable
-        ? "Not in the trade site's data: cannot be searched"
-        : IsClosedRoom ? "Obstructed: matches temples where this room is open or obstructed" : null;
+        ? Loc.T(Texts.FilterNotSearchable)
+        : IsClosedRoom ? Loc.T(Texts.FilterObstructedTip) : null;
 
     private bool IsMercenary => Filter.Kind is FilterKind.MercenarySkill or FilterKind.MercenarySupport;
 
@@ -112,9 +113,9 @@ public sealed partial class FilterItemViewModel : ObservableObject
     public bool IsSearchable => Filter.StatId is not null && (_skill is null || _skill.Filter.StatId is not null);
 
     public string? MercenaryTip => !IsSearchable
-        ? "Not in the trade site's data: cannot be searched"
+        ? Loc.T(Texts.FilterNotSearchable)
         : Filter.Kind == FilterKind.MercenarySupport && Filter.Tier is { } tier
-            ? $"Linked to {_skill?.Label}; tier {tier} or better when it is the only skill searched"
+            ? Loc.F(Texts.FilterLinkedTip, _skill?.Label, tier)
             : null;
 
     /// <summary>Attaches a support row to this skill. Called before the row is shown, so no change notification.</summary>
@@ -127,12 +128,20 @@ public sealed partial class FilterItemViewModel : ObservableObject
 
     public string Label => Filter.Kind switch
     {
-        // Item level keeps the builder's label ("Item level", "Corpse level", "Mercenary level").
-        FilterKind.Quality => "Quality",
-        FilterKind.Sockets => "Sockets",
-        FilterKind.Links => "Links",
-        FilterKind.GemLevel => "Gem level",
-        FilterKind.MapTier => "Tier",
+        // Item level keeps the builder's meaning ("Item level", "Corpse level", "Mercenary level").
+        FilterKind.ItemLevel => Filter.Label switch
+        {
+            "Corpse level" => Loc.T(Texts.FilterCorpseLevel),
+            "Mercenary level" => Loc.T(Texts.FilterMercenaryLevel),
+            _ => Loc.T(Texts.FilterItemLevel),
+        },
+        FilterKind.AreaLevel => Loc.T(Texts.FilterAreaLevel),
+        FilterKind.Corrupted => Loc.T(Filter.BoolValue == true ? Texts.FilterCorrupted : Texts.FilterNotCorrupted),
+        FilterKind.Quality => Loc.T(Texts.FilterQuality),
+        FilterKind.Sockets => Loc.T(Texts.FilterSockets),
+        FilterKind.Links => Loc.T(Texts.FilterLinks),
+        FilterKind.GemLevel => Loc.T(Texts.FilterGemLevel),
+        FilterKind.MapTier => Loc.T(Texts.FilterTier),
         _ => Filter.Label,
     };
 
@@ -538,7 +547,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     private bool _hasRewards;
 
     [ObservableProperty]
-    private string _rewardTitle = "Disenchantment";
+    private string _rewardTitle = Loc.T(Texts.RewardDisenchantment);
 
     /// <summary>Caveat for the reward estimate (e.g. corruption implicits need advanced copy).</summary>
     [ObservableProperty]
@@ -612,7 +621,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
     /// <summary>Heading of the modifier list: a Mercenary Warrant lists skills and their linked supports, a Chronicle its rooms.</summary>
     [ObservableProperty]
-    private string _statSectionTitle = "Item modifiers";
+    private string _statSectionTitle = Loc.T(Texts.SectionItemModifiers);
 
     public bool HasPropertyFilters => PropertyFilters.Count > 0;
 
@@ -690,9 +699,9 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         PropertyFilters.Clear();
         StatSectionTitle = item.Category switch
         {
-            ItemCategory.MercenaryWarrant => "Mercenary skills",
-            ItemCategory.Temple => "Temple rooms",
-            _ => "Item modifiers",
+            ItemCategory.MercenaryWarrant => Loc.T(Texts.SectionMercenarySkills),
+            ItemCategory.Temple => Loc.T(Texts.SectionTempleRooms),
+            _ => Loc.T(Texts.SectionItemModifiers),
         };
         FilterItemViewModel? skill = null;
         bool? roomGroup = null; // open (true) / closed (false) group of the previous room row
@@ -1150,10 +1159,10 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
             PriceCurrency = Formatting.Plural(e.ValuationCurrency, high);
             PriceCurrencyIcon = useIcons ? _currencyIcons.TryGet(game, e.ValuationCurrency) : null;
             var stack = _session.Item.StackSize is > 1 && _session.UsesBulkPricing
-                ? $" · stack of {_session.Item.StackSize}: {Formatting.Amount(e.Median!.Value * _session.Item.StackSize.Value)}"
+                ? Loc.F(Texts.PriceStackOf, _session.Item.StackSize, Formatting.Amount(e.Median!.Value * _session.Item.StackSize.Value))
                 : string.Empty;
             PriceDetail = e.IsListingPrice
-                ? $"{e.MatchingListings} matching listings · {Formatting.Confidence(e.Confidence)}"
+                ? Loc.P(Texts.PriceMatchingListings, e.MatchingListings, Formatting.Confidence(e.Confidence))
                 : $"{e.Source} · {Formatting.Confidence(e.Confidence)}{stack}";
             HasPrice = true;
             ShowTrend(e.Trend);
@@ -1164,16 +1173,16 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
             ShowTrend(null);
             PriceCurrencyIcon = null;
             PriceDetail = e.MatchingListings > 0
-                ? $"{e.MatchingListings} listings, but none could be valued"
-                : result.Error is null ? "No matching listings — not enough market data" : string.Empty;
+                ? Loc.P(Texts.PriceUnvalued, e.MatchingListings)
+                : result.Error is null ? Loc.T(Texts.PriceNoListings) : string.Empty;
         }
 
         // A failed search has no data source or age: the error above is the whole story.
         PriceNote = !result.HasMarketData
             ? null
             : e.IsListingPrice
-                ? $"Asking prices, not completed sales · {(result.FromCache ? "cached" : "updated")} {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}"
-                : $"Exchange rate data · updated {Formatting.Age(e.DataTimestamp, _time.GetUtcNow())}";
+                ? Loc.F(Texts.PriceAskingNote, Loc.F(result.FromCache ? Texts.PriceCached : Texts.PriceUpdated, Formatting.Age(e.DataTimestamp, _time.GetUtcNow())))
+                : Loc.F(Texts.PriceExchangeNote, Formatting.Age(e.DataTimestamp, _time.GetUtcNow()));
 
         Listings.Clear();
         var missingIcons = false;
@@ -1185,7 +1194,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
                 amount,
                 currency,
                 $"{amount} {Formatting.Plural(currency, l.ListedPrice.Amount)}",
-                l.AccountName ?? "Unknown seller",
+                l.AccountName ?? Loc.T(Texts.PriceUnknownSeller),
                 l.SellerOnline == true,
                 l.IndexedAt is { } at ? Formatting.Age(at, _time.GetUtcNow()) : string.Empty,
                 l.ItemSummary,
@@ -1272,18 +1281,21 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         var primary = rewards.Disenchant ?? rewards.Vendor;
         if (primary is not null)
         {
-            RewardTitle = primary.Kind == RewardKind.Vendor ? "Vendor recipe" : "Disenchantment";
-            AddRewardRows(primary, "Expected reward", "Estimated value");
+            RewardTitle = Loc.T(primary.Kind == RewardKind.Vendor ? Texts.RewardVendorRecipe : Texts.RewardDisenchantment);
+            AddRewardRows(primary, Loc.T(Texts.RewardExpected), Loc.T(Texts.RewardEstimatedValue));
         }
 
         if (rewards.Salvage is { } salvage)
         {
             if (primary is null)
             {
-                RewardTitle = "Salvage";
+                RewardTitle = Loc.T(Texts.RewardSalvage);
             }
 
-            AddRewardRows(salvage, primary is null ? "Expected reward" : "Salvage reward", primary is null ? "Estimated value" : "Salvage value");
+            AddRewardRows(
+                salvage,
+                Loc.T(primary is null ? Texts.RewardExpected : Texts.RewardSalvageReward),
+                Loc.T(primary is null ? Texts.RewardEstimatedValue : Texts.RewardSalvageValue));
         }
 
         RewardNote = null;
@@ -1291,7 +1303,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         {
             if (primary is null && rewards.Salvage is null)
             {
-                RewardTitle = "Disenchantment";
+                RewardTitle = Loc.T(Texts.RewardDisenchantment);
             }
 
             AddDustRows(dust, market);
@@ -1304,10 +1316,10 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         {
             Recommendation = c.Action switch
             {
-                SuggestedAction.SellOnTrade => "Selling on trade is more valuable",
-                SuggestedAction.Disenchant => $"Disenchant — {c.Explanation}",
-                SuggestedAction.Salvage => $"Salvage — {c.Explanation}",
-                SuggestedAction.SellToVendor => $"Sell to vendor — {c.Explanation}",
+                SuggestedAction.SellOnTrade => Loc.T(Texts.AdviceSellOnTrade),
+                SuggestedAction.Disenchant => Loc.F(Texts.AdviceDisenchant, c.Explanation),
+                SuggestedAction.Salvage => Loc.F(Texts.AdviceSalvage, c.Explanation),
+                SuggestedAction.SellToVendor => Loc.F(Texts.AdviceVendor, c.Explanation),
                 _ => c.Explanation,
             };
             RecommendationBrush = c.Action switch
@@ -1334,7 +1346,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         {
             RewardRows.Add(new KeyValueRow(valueLabel, r.TotalValue is { } v && r.ValuationCurrency is { } cur
                 ? $"{(r.IsExact ? string.Empty : "≈ ")}{Formatting.Amount(v)} {Formatting.Plural(cur, v)}"
-                : "No market rate"));
+                : Loc.T(Texts.RewardNoMarketRate)));
         }
     }
 
@@ -1343,13 +1355,13 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         RewardRows.Add(new KeyValueRow(DustEstimate.CurrencyName, Formatting.Count(dust.Amount)));
         if (dust.AmountAtMaxQuality != dust.Amount)
         {
-            RewardRows.Add(new KeyValueRow($"At {DustEstimate.MaxCommonQuality}% quality", Formatting.Count(dust.AmountAtMaxQuality)));
+            RewardRows.Add(new KeyValueRow(Loc.F(Texts.RewardAtQuality, DustEstimate.MaxCommonQuality), Formatting.Count(dust.AmountAtMaxQuality)));
         }
 
         // Dust is not traded, so "dust per currency" is how disenchanting is compared with selling.
         if (_settings.Current.Rewards.ShowComparison && market is { HasValue: true, Median: { } median } && median > 0)
         {
-            RewardRows.Add(new KeyValueRow($"Dust per {market.ValuationCurrency}", Formatting.Count((long)Math.Round(dust.Amount / median))));
+            RewardRows.Add(new KeyValueRow(Loc.F(Texts.RewardDustPer, market.ValuationCurrency), Formatting.Count((long)Math.Round(dust.Amount / median))));
         }
     }
 
@@ -1421,64 +1433,71 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
             }
         }
 
-        return string.Concat(open ? "Open rooms (" : "Closed rooms (", count.ToString(System.Globalization.CultureInfo.InvariantCulture), ")");
+        return Loc.F(open ? Texts.SectionOpenRooms : Texts.SectionClosedRooms, count);
     }
 
     private static string BuildMeta(ParsedItem item)
     {
         if (item.Mercenary is { } merc)
         {
-            var build = merc.Build is { } b ? "Build: " + b : "Mercenary";
-            return merc.Level is { } level ? $"{build} · Level {level}" : build;
+            var build = merc.Build is { } b ? Loc.F(Texts.MetaBuild, b) : Loc.T(Texts.MetaMercenary);
+            return merc.Level is { } level ? $"{build} · {Loc.F(Texts.MetaLevel, level)}" : build;
         }
 
         var parts = new List<string>(4);
         parts.Add(item.Rarity switch
         {
-            _ when item.Category == ItemCategory.Temple => "Temple of Atzoatl",
-            _ when item.Category == ItemCategory.Viscera => item.VisceraSlot is { } slot ? "Viscera · " + slot : "Viscera",
-            ItemRarity.DivinationCard => "Divination card",
-            ItemRarity.Unknown => item.ItemClass ?? "Item",
+            _ when item.Category == ItemCategory.Temple => Loc.T(Texts.MetaTemple),
+            _ when item.Category == ItemCategory.Viscera => item.VisceraSlot is { } slot ? Loc.T(Texts.MetaViscera) + " · " + slot : Loc.T(Texts.MetaViscera),
+            ItemRarity.DivinationCard => Loc.T(Texts.MetaDivinationCard),
+            ItemRarity.Unknown => item.ItemClass ?? Loc.T(Texts.MetaItem),
+            ItemRarity.Normal => Loc.T(Texts.RarityNormal),
+            ItemRarity.Magic => Loc.T(Texts.RarityMagic),
+            ItemRarity.Rare => Loc.T(Texts.RarityRare),
+            ItemRarity.Unique => Loc.T(Texts.RarityUnique),
+            ItemRarity.Currency => Loc.T(Texts.RarityCurrency),
+            ItemRarity.Gem => Loc.T(Texts.RarityGem),
+            ItemRarity.Quest => Loc.T(Texts.RarityQuest),
             _ => item.Rarity.ToString(),
         });
         if (item.MapTier is { } tier)
         {
-            parts.Add($"Tier {tier}");
+            parts.Add(Loc.F(Texts.MetaTier, tier));
         }
 
         if (item.GemLevel is { } gl)
         {
-            parts.Add($"Level {gl}");
+            parts.Add(Loc.F(Texts.MetaLevel, gl));
         }
 
         if (item.ItemLevel is { } ilvl && item.Category is not (ItemCategory.Currency or ItemCategory.Gem))
         {
-            parts.Add($"Item level {ilvl}");
+            parts.Add(Loc.F(Texts.MetaItemLevel, ilvl));
         }
 
         if (item.AreaLevel is { } areaLevel)
         {
-            parts.Add($"Area level {areaLevel}");
+            parts.Add(Loc.F(Texts.MetaAreaLevel, areaLevel));
         }
 
         if (item.Quality is > 0)
         {
-            parts.Add($"{item.Quality}% quality");
+            parts.Add(Loc.F(Texts.MetaQuality, item.Quality));
         }
 
         if (item.StackSize is { } stack && item.MaxStackSize is { } max)
         {
-            parts.Add($"Stack {stack}/{max}");
+            parts.Add(Loc.F(Texts.MetaStack, stack, max));
         }
 
         if (item.IsCorrupted)
         {
-            parts.Add("Corrupted");
+            parts.Add(Loc.T(Texts.MetaCorrupted));
         }
 
         if (!item.IsIdentified)
         {
-            parts.Add("Unidentified");
+            parts.Add(Loc.T(Texts.MetaUnidentified));
         }
 
         return string.Join(" · ", parts);
@@ -1505,7 +1524,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
         TrendPoints = points;
         TrendText = trend.ChangeText;
-        TrendPeriod = trend.Days == 1 ? "1 day" : $"{trend.Days} days";
+        TrendPeriod = Loc.P(Texts.PriceTrendDays, trend.Days);
         TrendBrush = trend.Direction switch
         {
             TrendDirection.Up => Resource("SafeBrush"),

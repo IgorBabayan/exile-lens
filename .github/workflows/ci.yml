@@ -64,3 +64,30 @@ jobs:
         run: dotnet restore ExileLens.slnx
       - name: Build
         run: dotnet build ExileLens.slnx --configuration Release --no-restore
+
+  # Performance budgets: allocations per operation (tight, deterministic) and mean time (generous, shared runners).
+  benchmarks:
+    name: Benchmarks (budgets)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Restore
+        run: dotnet restore benchmarks/ExileLens.Benchmarks/ExileLens.Benchmarks.csproj
+      - name: Benchmarks within budget
+        run: >-
+          dotnet run --project benchmarks/ExileLens.Benchmarks/ExileLens.Benchmarks.csproj --configuration Release --no-restore --
+          --filter '*' --job short --budgets benchmarks/ExileLens.Benchmarks/budgets.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: benchmark-results
+          path: BenchmarkDotNet.Artifacts/results

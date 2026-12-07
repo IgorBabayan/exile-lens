@@ -42,6 +42,8 @@
           <StackPanel Classes="row">
             <TextBlock Classes="label" Text="Language" />
             <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" />
+            <TextBlock Text="Restart Exile Lens to apply" Classes="caption" VerticalAlignment="Center"
+                       IsVisible="{Binding LanguageNeedsRestart}" />
           </StackPanel>
           <ToggleSwitch IsChecked="{Binding StartWithSystem}" OnContent="Start with the operating system" OffContent="Start with the operating system" />
           <TextBlock Text="{Binding AutoStartNote}" Classes="caption" IsVisible="{Binding AutoStartNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

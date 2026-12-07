@@ -1,5 +1,6 @@
 using ExileLens.Application.Chat;
 using ExileLens.Application.Games;
+using ExileLens.Application.Localization;
 using ExileLens.Application.History;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
@@ -340,7 +341,7 @@ public sealed class GameActionCoordinator : IDisposable
     {
         if (!_chat.IsSupported)
         {
-            _overlay.ShowNotice("Chat commands unavailable", _chat.Limitation ?? "Keystrokes cannot be sent to the game on this platform.", window, _windows.GetCursorPosition());
+            _overlay.ShowNotice(Loc.T(Texts.NoticeChatTitle), _chat.Limitation ?? Loc.T(Texts.NoticeChatText), window, _windows.GetCursorPosition());
             return;
         }
 
@@ -396,13 +397,13 @@ public sealed class GameActionCoordinator : IDisposable
         var text = await _capture.CaptureAsync(_settings.Current.General.UseAdvancedCopy, cts.Token).ConfigureAwait(false);
         if (text is null)
         {
-            _overlay.ShowNotice("No item detected", "Hover an item in the game, then press the shortcut again.", window, cursor);
+            _overlay.ShowNotice(Loc.T(Texts.NoticeNoItemTitle), Loc.T(Texts.NoticeNoItemText), window, cursor);
             return;
         }
 
         if (!_parser.TryParse(text, gameId, out var item, out var error) || item is null)
         {
-            _overlay.ShowNotice("Unrecognized item", error ?? "The copied text could not be parsed.", window, cursor);
+            _overlay.ShowNotice(Loc.T(Texts.NoticeUnrecognizedTitle), error ?? Loc.T(Texts.NoticeUnrecognizedText), window, cursor);
             return;
         }
 
@@ -416,7 +417,7 @@ public sealed class GameActionCoordinator : IDisposable
         {
             if (!MapModifierAnalyzer.IsMapLike(item))
             {
-                _overlay.ShowNotice("Not a map", $"{item.DisplayName} is not a map or waystone.", window, cursor);
+                _overlay.ShowNotice(Loc.T(Texts.NoticeNotMapTitle), Loc.F(Texts.NoticeNotMapText, item.DisplayName), window, cursor);
                 return;
             }
 
@@ -503,13 +504,13 @@ public sealed class GameActionCoordinator : IDisposable
         var site = _settings.Current.General.ReferenceSite;
         if (ItemReference.Url(game, item, site) is not { } url)
         {
-            _overlay.ShowNotice("No page to open", $"{item.DisplayName} has no name to look up.", window, cursor);
+            _overlay.ShowNotice(Loc.T(Texts.NoticeNoPageTitle), Loc.F(Texts.NoticeNoPageText, item.DisplayName), window, cursor);
             return;
         }
 
         if (!_urls.Open(url))
         {
-            _overlay.ShowNotice("Could not open the browser", url, window, cursor);
+            _overlay.ShowNotice(Loc.T(Texts.NoticeBrowserTitle), url, window, cursor);
         }
     }
 

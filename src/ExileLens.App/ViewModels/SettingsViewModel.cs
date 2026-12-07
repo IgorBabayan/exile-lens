@@ -8,6 +8,7 @@ using ExileLens.App.Services;
 using ExileLens.Application.Capture;
 using ExileLens.Application.Chat;
 using ExileLens.Application.Games;
+using ExileLens.Application.Localization;
 using ExileLens.Application.Market;
 using ExileLens.Application.Platform;
 using ExileLens.Application.Settings;
@@ -108,7 +109,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         new(ItemReferenceSite.PoeDb, "poedb (poedb.tw / poe2db.tw)"),
     ];
 
-    public IReadOnlyList<string> Languages { get; } = ["English"];
+    /// <summary>Language names as written in that language ("Українська").</summary>
+    public IReadOnlyList<string> Languages { get; } = Localizer.Languages.Select(l => l.NativeName).ToArray();
+
+    /// <summary>The language chosen differs from the one this session started with: a restart applies it.</summary>
+    public bool LanguageNeedsRestart => !string.Equals(_settings.Current.General.Language, Loc.Current.Code, StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyList<string> AccentPresets { get; } = ["#C96442", "#B0623F", "#7D8F69", "#5B7DB1", "#8B6BB5", "#B5895B"];
 
@@ -164,7 +169,17 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     public bool UseAdvancedCopy { get => _settings.Current.General.UseAdvancedCopy; set => Set(s => s.General.UseAdvancedCopy = value); }
 
-    public string Language { get => "English"; set => Set(s => s.General.Language = "en"); }
+    public string Language
+    {
+        get => (Localizer.Languages.FirstOrDefault(l => string.Equals(l.Code, _settings.Current.General.Language, StringComparison.OrdinalIgnoreCase))
+                ?? Localizer.Languages[0]).NativeName;
+        set
+        {
+            var code = Localizer.Languages.FirstOrDefault(l => l.NativeName == value)?.Code ?? Localizer.DefaultCode;
+            Set(s => s.General.Language = code);
+            OnPropertyChanged(nameof(LanguageNeedsRestart));
+        }
+    }
 
     // ---------- Appearance ----------
     public ThemeOption Theme

@@ -13,4 +13,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ExileLens.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- UI string tables: ExileLens.Localization.{en,uk,ru}.json -->
+    <EmbeddedResource Include="Localization\Strings\*.json" LogicalName="ExileLens.Localization.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

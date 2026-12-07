@@ -44,6 +44,16 @@ public sealed partial class WorkflowTests
     }
 
     [TestMethod]
+    public void CiBenchmarksRunAgainstBudgetsAfterTests()
+    {
+        var bench = Ci.Value.Job("benchmarks");
+        CollectionAssert.Contains(bench.Needs.ToArray(), "test");
+        StringAssert.Contains(bench.Body, "dotnet run --project benchmarks/ExileLens.Benchmarks/ExileLens.Benchmarks.csproj --configuration Release");
+        StringAssert.Contains(bench.Body, "--budgets benchmarks/ExileLens.Benchmarks/budgets.json");
+        StringAssert.Contains(bench.Body, "--job short");
+    }
+
+    [TestMethod]
     public void CiTestMatrixCancelsOnFirstFailure()
     {
         StringAssert.Matches(Ci.Value.Job("test").Body, FailFastTrue());
