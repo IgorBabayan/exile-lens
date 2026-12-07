@@ -204,9 +204,31 @@ public sealed partial class FilterItemViewModel : ObservableObject
         _changed();
     }
 
+    /// <summary>Set while the boxes are refreshed from the filter (roll range moved): no edit, no search of its own.</summary>
+    private bool _syncing;
+
+    /// <summary>Shows the filter's current minimum (and its hybrid lines') after it was changed outside the row.</summary>
+    internal void SyncMin()
+    {
+        _syncing = true;
+        try
+        {
+            MinText = Formatting.Format(Filter.Min);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+
+        foreach (var line in Lines)
+        {
+            line.SyncMin();
+        }
+    }
+
     partial void OnMinTextChanged(string? value)
     {
-        if (Formatting.TryParseDouble(value, out var v))
+        if (!_syncing && Formatting.TryParseDouble(value, out var v))
         {
             Filter.Min = v;
             if (Filter.Enabled)
@@ -264,9 +286,25 @@ public sealed partial class FilterLineViewModel : ObservableObject
     [ObservableProperty]
     private string? _minText;
 
+    private bool _syncing;
+
+    /// <summary>Shows the line's current minimum after it was changed outside the row (roll range moved).</summary>
+    internal void SyncMin()
+    {
+        _syncing = true;
+        try
+        {
+            MinText = Formatting.Format(Line.Min);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
     partial void OnMinTextChanged(string? value)
     {
-        if (Formatting.TryParseDouble(value, out var v))
+        if (!_syncing && Formatting.TryParseDouble(value, out var v))
         {
             Line.Min = v;
             if (_head.Enabled)
@@ -531,6 +569,39 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
     public ObservableCollection<FilterItemViewModel> StatFilters { get; } = [];
 
+    /// <summary>The item has rolled modifiers whose minimums the roll range slider sets.</summary>
+    [ObservableProperty]
+    private bool _hasRollRange;
+
+    /// <summary>Every modifier minimum as a share of its roll (50–100%, step 5); moving it re-searches.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RollPercentText))]
+    private double _rollPercent = RollRange.MaxPercent;
+
+    public string RollPercentText => RollPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    /// <summary>Set while a session loads its filters: the slider then only shows the range they were built with.</summary>
+    private bool _loadingRollRange;
+
+    partial void OnRollPercentChanged(double value)
+    {
+        if (_loadingRollRange || _session is null)
+        {
+            return;
+        }
+
+        var searchedChanged = RollRange.Apply(_session.Filters, value);
+        foreach (var row in StatFilters)
+        {
+            row.SyncMin();
+        }
+
+        if (searchedChanged)
+        {
+            OnFilterChanged();
+        }
+    }
+
     public ObservableCollection<FilterItemViewModel> PropertyFilters { get; } = [];
 
     public ObservableCollection<ListingItemViewModel> Listings { get; } = [];
@@ -665,6 +736,17 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
 
         OnPropertyChanged(nameof(HasStatFilters));
         OnPropertyChanged(nameof(HasPropertyFilters));
+
+        _loadingRollRange = true;
+        try
+        {
+            HasRollRange = RollRange.Any(session.Filters);
+            RollPercent = RollRange.DefaultPercent(item, _settings.Current.Trade.ModifierMinPercent);
+        }
+        finally
+        {
+            _loadingRollRange = false;
+        }
 
         CancelCurrencyIcons();
         Listings.Clear();

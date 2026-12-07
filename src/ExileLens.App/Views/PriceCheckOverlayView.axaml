@@ -213,6 +213,15 @@
 
     <!-- Modifier filters -->
     <TextBlock Text="{Binding StatSectionTitle}" Classes="section" IsVisible="{Binding HasStatFilters}" />
+    <!-- Roll range: every modifier minimum as a share of its roll, for all rows at once (search similar items). -->
+    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4" IsVisible="{Binding HasRollRange}"
+          ToolTip.Tip="Minimum of every modifier as a share of its roll. Lower finds more similar items; replaces minimums typed by hand.">
+      <TextBlock Text="Roll range" Classes="secondary" VerticalAlignment="Center" />
+      <Slider Grid.Column="1" Value="{Binding RollPercent}" Minimum="50" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+              Margin="10,0" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="2" Text="{Binding RollPercentText}" Classes="secondary" MinWidth="36" TextAlignment="Right"
+                 VerticalAlignment="Center" />
+    </Grid>
     <ItemsControl ItemsSource="{Binding StatFilters}" IsVisible="{Binding HasStatFilters}">
       <ItemsControl.ItemTemplate>
         <views:FilterRowTemplateSelector>
