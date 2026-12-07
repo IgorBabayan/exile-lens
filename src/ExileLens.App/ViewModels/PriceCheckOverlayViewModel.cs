@@ -143,8 +143,8 @@ public sealed partial class FilterItemViewModel : ObservableObject
 
     public bool HasMax => Filter.Kind is FilterKind.MapTier or FilterKind.GemLevel or FilterKind.ItemLevel;
 
-    /// <summary>Origin tag shown before the modifier text ("fractured: ", "crafted: ", ...); null for plain explicits.</summary>
-    public string? KindTag => Filter.ModifierKind switch
+    /// <summary>Origin tag shown before the modifier text ("pseudo: ", "fractured: ", "crafted: ", ...); null for plain explicits.</summary>
+    public string? KindTag => Filter.IsPseudo ? "pseudo: " : Filter.ModifierKind switch
     {
         ModifierKind.Implicit => "implicit: ",
         ModifierKind.Crafted => "crafted: ",
