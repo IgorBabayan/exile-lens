@@ -60,6 +60,23 @@
       </Grid>
     </StackPanel>
 
+    <!-- Stash search: hides maps with the profile's dangerous modifiers in the stash or map device. -->
+    <Border DockPanel.Dock="Bottom" Classes="panel" Margin="0,12,0,0">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Stash search" Classes="subtitle" />
+        <TextBlock Classes="caption" TextWrapping="Wrap"
+                   Text="Paste into the stash or map device search to hide maps with these modifiers. Each modifier is matched by a short piece of its text that none of the modifiers you keep contains." />
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBox Text="{Binding StashSearch}" IsReadOnly="True" PlaceholderText="Nothing to hide yet" />
+          <Button Grid.Column="1" Content="Copy" Command="{Binding CopyStashSearchCommand}" Margin="8,0,0,0" />
+          <CheckBox Grid.Column="2" IsChecked="{Binding SearchIncludesWarnings}" Content="Include warnings" Margin="12,0,0,0" />
+        </Grid>
+        <TextBlock Text="{Binding StashSearchInfo}" Classes="caption" />
+        <TextBlock Text="{Binding StashSearchMissing}" Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+                   IsVisible="{Binding StashSearchMissing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
     <!-- Combinations -->
     <Border DockPanel.Dock="Bottom" Classes="panel" Margin="0,12,0,0">
       <StackPanel Spacing="8">

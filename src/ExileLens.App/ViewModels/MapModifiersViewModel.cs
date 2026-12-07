@@ -8,6 +8,7 @@ using ExileLens.App.Services;
 using ExileLens.Application.Capture;
 using ExileLens.Application.Games;
 using ExileLens.Application.Maps;
+using ExileLens.Application.Platform;
 using ExileLens.Core.Items;
 using ExileLens.Core.Maps;
 
@@ -120,14 +121,17 @@ public sealed partial class MapModifiersViewModel : PageViewModel
     private const string AllLevels = "All levels";
     private readonly IModifierProfileService _profiles;
     private readonly IGameDetectionService _detection;
+    private readonly IClipboardService _clipboard;
     private readonly DispatcherTimer _searchDebounce;
     private List<ModifierEntryViewModel> _all = [];
     private bool _suppressProfileEvents;
 
-    public MapModifiersViewModel(IModifierProfileService profiles, IGameRegistry games, IGameDetectionService detection, DangerPalette palette)
+    public MapModifiersViewModel(
+        IModifierProfileService profiles, IGameRegistry games, IGameDetectionService detection, DangerPalette palette, IClipboardService clipboard)
     {
         _profiles = profiles;
         _detection = detection;
+        _clipboard = clipboard;
         Palette = palette;
         GameOptions = games.All.Select(g => new GameOption(g.Game, g.DisplayName)).ToList();
         _searchDebounce = new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) =>
@@ -188,6 +192,59 @@ public sealed partial class MapModifiersViewModel : PageViewModel
 
     [ObservableProperty]
     private string? _status;
+
+    // ---------- Stash search ----------
+
+    /// <summary>Hide warning maps too, not only dangerous ones.</summary>
+    [ObservableProperty]
+    private bool _searchIncludesWarnings;
+
+    /// <summary>The search to paste into the stash or map device; empty when nothing is hidden.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStashSearch))]
+    [NotifyCanExecuteChangedFor(nameof(CopyStashSearchCommand))]
+    private string _stashSearch = string.Empty;
+
+    /// <summary>"38 / 50 characters · hides 6 modifiers", or why there is nothing to search.</summary>
+    [ObservableProperty]
+    private string? _stashSearchInfo;
+
+    /// <summary>Modifiers left out (no room, or no fragment of their own); null when every one is in the search.</summary>
+    [ObservableProperty]
+    private string? _stashSearchMissing;
+
+    public bool HasStashSearch => StashSearch.Length > 0;
+
+    partial void OnSearchIncludesWarningsChanged(bool value) => RefreshStashSearch();
+
+    /// <summary>Rebuilds the search from the levels shown on the page (cheap: span searches over one text).</summary>
+    private void RefreshStashSearch()
+    {
+        var classified = new (MapModifierDefinition, DangerLevel)[_all.Count];
+        for (var i = 0; i < classified.Length; i++)
+        {
+            classified[i] = (_all[i].Definition, _all[i].Level);
+        }
+
+        var minimum = SearchIncludesWarnings ? DangerLevel.Warning : DangerLevel.Dangerous;
+        var result = MapSearchRegex.Build(classified, minimum);
+        StashSearch = result.Text;
+        StashSearchInfo = result.IsEmpty
+            ? (result.Unmatchable.Count > 0 ? "No modifier can be told apart from the ones you keep." : $"Mark modifiers as {(SearchIncludesWarnings ? "Warning or Dangerous" : "Dangerous")} to build a search.")
+            : $"{result.Text.Length} / {MapSearchRegex.MaxLength} characters · hides {result.Included.Count} modifier{(result.Included.Count == 1 ? string.Empty : "s")}";
+
+        var missing = new List<string>(result.Skipped.Count + result.Unmatchable.Count);
+        missing.AddRange(result.Skipped.Select(t => t.Description + " (no room)"));
+        missing.AddRange(result.Unmatchable.Select(d => d.Description + " (same text as a kept modifier)"));
+        StashSearchMissing = missing.Count == 0 ? null : "Not in the search: " + string.Join("; ", missing);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasStashSearch))]
+    private async Task CopyStashSearch()
+    {
+        await _clipboard.SetTextAsync(StashSearch);
+        Status = "Stash search copied";
+    }
 
     public string Summary => $"{Visible.Count} of {_all.Count} modifiers · {_all.Count(m => m.Level != DangerLevel.Unclassified)} classified";
 
@@ -268,6 +325,7 @@ public sealed partial class MapModifiersViewModel : PageViewModel
         }
 
         ApplyFilter();
+        RefreshStashSearch();
     }
 
     private void ApplyFilter()
@@ -307,6 +365,7 @@ public sealed partial class MapModifiersViewModel : PageViewModel
 
         WithoutReload(() => _profiles.SetLevel(SelectedProfile.Id, entry.Definition.Id, level));
         OnPropertyChanged(nameof(Summary));
+        RefreshStashSearch();
     }
 
     internal void SaveRule(ModifierRule rule)
@@ -354,6 +413,7 @@ public sealed partial class MapModifiersViewModel : PageViewModel
 
         Status = $"{targets.Count} modifiers set to {DangerPalette.Label(parsed)}.";
         OnPropertyChanged(nameof(Summary));
+        RefreshStashSearch();
     }
 
     [RelayCommand]
