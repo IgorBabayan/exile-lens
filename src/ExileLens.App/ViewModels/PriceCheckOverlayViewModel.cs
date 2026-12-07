@@ -461,6 +461,28 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     [ObservableProperty]
     private string _priceDetail = string.Empty;
 
+    /// <summary>Recent price movement of an exchange-priced item (poe.ninja sparkline); false hides the trend row.</summary>
+    [ObservableProperty]
+    private bool _hasTrend;
+
+    /// <summary>Sparkline inside a <see cref="TrendWidth"/> × <see cref="TrendHeight"/> box.</summary>
+    [ObservableProperty]
+    private IList<Avalonia.Point>? _trendPoints;
+
+    /// <summary>"+12.3%", "−4%".</summary>
+    [ObservableProperty]
+    private string? _trendText;
+
+    /// <summary>"7 days".</summary>
+    [ObservableProperty]
+    private string? _trendPeriod;
+
+    [ObservableProperty]
+    private IBrush _trendBrush = Brushes.Gray;
+
+    public const double TrendWidth = 64;
+    public const double TrendHeight = 18;
+
     [ObservableProperty]
     private string? _priceNote;
 
@@ -1052,10 +1074,12 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
                 ? $"{e.MatchingListings} matching listings · {Formatting.Confidence(e.Confidence)}"
                 : $"{e.Source} · {Formatting.Confidence(e.Confidence)}{stack}";
             HasPrice = true;
+            ShowTrend(e.Trend);
         }
         else
         {
             HasPrice = false;
+            ShowTrend(null);
             PriceCurrencyIcon = null;
             PriceDetail = e.MatchingListings > 0
                 ? $"{e.MatchingListings} listings, but none could be valued"
@@ -1376,6 +1400,37 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         }
 
         return string.Join(" · ", parts);
+    }
+
+    /// <summary>Fills the trend row from the estimate's sparkline, or hides it.</summary>
+    private void ShowTrend(PriceTrend? trend)
+    {
+        if (trend is null)
+        {
+            HasTrend = false;
+            TrendPoints = null;
+            return;
+        }
+
+        // Inset by half the stroke so the extremes are not clipped.
+        const double inset = 1;
+        var projected = trend.Project(TrendWidth, TrendHeight - (2 * inset));
+        var points = new List<Avalonia.Point>(projected.Length);
+        foreach (var (x, y) in projected)
+        {
+            points.Add(new Avalonia.Point(x, y + inset));
+        }
+
+        TrendPoints = points;
+        TrendText = trend.ChangeText;
+        TrendPeriod = trend.Days == 1 ? "1 day" : $"{trend.Days} days";
+        TrendBrush = trend.Direction switch
+        {
+            TrendDirection.Up => Resource("SafeBrush"),
+            TrendDirection.Down => Resource("DangerBrush"),
+            _ => Resource("TextSecondaryBrush"),
+        };
+        HasTrend = true;
     }
 
     private static IBrush Resource(string key) =>

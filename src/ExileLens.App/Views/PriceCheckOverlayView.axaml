@@ -193,6 +193,14 @@
           </StackPanel>
           <TextBlock Text="Unavailable" FontSize="18" FontWeight="Medium" Classes="secondary" IsVisible="{Binding !HasPrice}" />
           <TextBlock Text="{Binding PriceDetail}" Classes="secondary" TextWrapping="Wrap" />
+          <!-- poe.ninja price movement of exchange-priced items: sparkline, change and window. -->
+          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTrend}"
+                      ToolTip.Tip="poe.ninja price change over the window shown">
+            <Polyline Points="{Binding TrendPoints}" Stroke="{Binding TrendBrush}" StrokeThickness="1.5" StrokeJoin="Round"
+                      Width="64" Height="18" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TrendText}" Foreground="{Binding TrendBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TrendPeriod}" Classes="caption" VerticalAlignment="Center" />
+          </StackPanel>
           <TextBlock Text="{Binding Error}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
                      IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Text="{Binding PriceNote}" Classes="caption" TextWrapping="Wrap"

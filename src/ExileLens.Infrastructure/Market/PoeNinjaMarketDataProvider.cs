@@ -64,7 +64,7 @@ public sealed class PoeNinjaMarketDataProvider(
 
     private sealed record CachedOverview(ExchangeOverview Overview, string? ETag, DateTimeOffset FetchedAt);
 
-    internal sealed record ExchangeLine(string Id, string Name, decimal PrimaryValue, decimal Volume, string? Icon = null);
+    internal sealed record ExchangeLine(string Id, string Name, decimal PrimaryValue, decimal Volume, string? Icon = null, PriceTrend? Trend = null);
 
     private const string ImageCdn = "https://web.poecdn.com";
 
@@ -115,7 +115,7 @@ public sealed class PoeNinjaMarketDataProvider(
     private sealed record RatesMemo(ExchangeOverview Currency, ExchangeOverview?[] Others, CurrencyRates Rates);
 
     /// <summary>One stash overview line: a name at one item level band ("levelRequired"), valued in Chaos Orbs.</summary>
-    internal sealed record StashLine(string Name, int Level, decimal ChaosValue, int Listings, string? Icon);
+    internal sealed record StashLine(string Name, int Level, decimal ChaosValue, int Listings, string? Icon, PriceTrend? Trend = null);
 
     internal sealed record StashOverview(IReadOnlyList<StashLine> Lines, DateTimeOffset FetchedAt);
 
@@ -300,7 +300,7 @@ public sealed class PoeNinjaMarketDataProvider(
             >= 50m => EstimateConfidence.Medium,
             _ => EstimateConfidence.Low,
         };
-        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, overview.FetchedAt, false, $"{Name} exchange");
+        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, overview.FetchedAt, false, $"{Name} exchange", line.Trend);
     }
 
     private PriceEstimate StashEstimate(StashLine band, DateTimeOffset fetchedAt, CurrencyRates rates, string valuationCurrency)
@@ -320,7 +320,7 @@ public sealed class PoeNinjaMarketDataProvider(
         };
         // Overviews without item level bands (invitations, vials) carry level 0: no band to name.
         var source = band.Level > 0 ? $"{Name} item level {band.Level}+" : $"{Name} listings";
-        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, fetchedAt, false, source);
+        return new PriceEstimate(currency, value, value, value, value, 0, 0, confidence, fetchedAt, false, source, band.Trend);
     }
 
     /// <summary>
@@ -836,7 +836,9 @@ public sealed class PoeNinjaMarketDataProvider(
             var level = line.TryGetProperty("levelRequired", out var lr) && lr.ValueKind == JsonValueKind.Number && lr.TryGetInt32(out var l) ? l : 0;
             var listings = line.TryGetProperty("listingCount", out var lc) && lc.ValueKind == JsonValueKind.Number && lc.TryGetInt32(out var c) ? c : 0;
             var icon = line.TryGetProperty("icon", out var ic) && ic.ValueKind == JsonValueKind.String ? ic.GetString() : null;
-            result.Add(new StashLine(name, level, chaos, listings, string.IsNullOrWhiteSpace(icon) ? null : icon.StartsWith('/') ? ImageCdn + icon : icon));
+            // Thinly traded lines only carry the low-confidence sparkline.
+            var trend = ParseSparkline(line, "sparkline") ?? ParseSparkline(line, "lowConfidenceSparkline");
+            result.Add(new StashLine(name, level, chaos, listings, string.IsNullOrWhiteSpace(icon) ? null : icon.StartsWith('/') ? ImageCdn + icon : icon, trend));
         }
 
         return result;
@@ -906,12 +908,44 @@ public sealed class PoeNinjaMarketDataProvider(
 
             var volume = line.TryGetProperty("volumePrimaryValue", out var vol) && vol.TryGetDecimal(out var v) ? v : 0m;
             var name = names.GetValueOrDefault(id) ?? game.TradeCurrencyNames.GetValueOrDefault(id) ?? id;
-            result.Add(new ExchangeLine(id, name, value, volume, icons.GetValueOrDefault(id)));
+            result.Add(new ExchangeLine(id, name, value, volume, icons.GetValueOrDefault(id), ParseSparkline(line, "sparkline")));
         }
 
         primaryId ??= game.Game == GameId.Poe2 ? "exalted" : "chaos";
         var primaryName = names.GetValueOrDefault(primaryId) ?? game.TradeCurrencyNames.GetValueOrDefault(primaryId) ?? game.DefaultValuationCurrency;
         return new ExchangeOverview(primaryId, primaryName, result, now);
+    }
+
+    /// <summary>Longest sparkline read without a heap buffer (poe.ninja sends 7 days).</summary>
+    private const int StackSparkline = 16;
+
+    /// <summary>
+    /// Reads a line's {"totalChange": -5.97, "data": [0, -35.77, ..., -5.97]} (cumulative % change, one value per day,
+    /// null for a day without data). Null when the line has no usable sparkline.
+    /// </summary>
+    internal static PriceTrend? ParseSparkline(JsonElement line, string property)
+    {
+        if (!line.TryGetProperty(property, out var spark) || spark.ValueKind != JsonValueKind.Object
+            || !spark.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var length = data.GetArrayLength();
+        if (length < PriceTrend.MinPoints)
+        {
+            return null;
+        }
+
+        Span<double?> values = length <= StackSparkline ? stackalloc double?[length] : new double?[length];
+        var i = 0;
+        foreach (var d in data.EnumerateArray())
+        {
+            values[i++] = d.ValueKind == JsonValueKind.Number && d.TryGetDouble(out var v) ? v : null;
+        }
+
+        double? total = spark.TryGetProperty("totalChange", out var tc) && tc.ValueKind == JsonValueKind.Number && tc.TryGetDouble(out var t) ? t : null;
+        return PriceTrend.FromSparkline(total, values);
     }
 
     private static void AddIcon(Dictionary<string, string> icons, string id, JsonElement item)

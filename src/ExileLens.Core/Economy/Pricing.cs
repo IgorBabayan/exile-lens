@@ -32,6 +32,10 @@ public sealed record MarketListing(
     DateTimeOffset? IndexedAt,
     string? ItemSummary);
 
+/// <summary>
+/// A market estimate. <see cref="Trend"/> is the recent price movement where the source tracks one (poe.ninja exchange
+/// and stash overviews); listing-based estimates have none.
+/// </summary>
 public sealed record PriceEstimate(
     string ValuationCurrency,
     decimal? Lowest,
@@ -43,7 +47,8 @@ public sealed record PriceEstimate(
     EstimateConfidence Confidence,
     DateTimeOffset DataTimestamp,
     bool IsListingPrice,
-    string Source)
+    string Source,
+    PriceTrend? Trend = null)
 {
     public static PriceEstimate Unavailable(string currency, string source, DateTimeOffset at, int total = 0) =>
         new(currency, null, null, null, null, total, 0, EstimateConfidence.None, at, true, source);
