@@ -25,6 +25,8 @@
     <None Include="..\..\src\ExileLens.App\Views\SettingsView.axaml" Link="Views\SettingsView.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MainWindow.axaml" Link="Views\MainWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\PriceCheckOverlayView.axaml" Link="Views\PriceCheckOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The overlay view model needs Avalonia, so its source is checked as text (sparkline binding guards). -->
+    <None Include="..\..\src\ExileLens.App\ViewModels\PriceCheckOverlayViewModel.cs" Link="App\PriceCheckOverlayViewModel.cs.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MapModifiersView.axaml" Link="Views\MapModifiersView.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\TradeToastWindow.axaml" Link="Views\TradeToastWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MapOverlayView.axaml" Link="Views\MapOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />

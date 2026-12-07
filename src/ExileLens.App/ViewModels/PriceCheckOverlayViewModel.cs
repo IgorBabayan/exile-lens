@@ -512,9 +512,16 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     [ObservableProperty]
     private bool _hasTrend;
 
-    /// <summary>Sparkline inside a <see cref="TrendWidth"/> × <see cref="TrendHeight"/> box.</summary>
+    /// <summary>
+    /// Sparkline inside a <see cref="TrendWidth"/> × <see cref="TrendHeight"/> box; never null, because a
+    /// <c>Polyline</c> bound to null points throws while rendering (even with its row hidden), so "no trend" is
+    /// <see cref="NoTrendPoints"/>.
+    /// </summary>
     [ObservableProperty]
-    private IList<Avalonia.Point>? _trendPoints;
+    private IList<Avalonia.Point> _trendPoints = NoTrendPoints;
+
+    /// <summary>Shared empty sparkline: hides the line without allocating per check.</summary>
+    private static readonly Avalonia.Point[] NoTrendPoints = [];
 
     /// <summary>"+12.3%", "−4%".</summary>
     [ObservableProperty]
@@ -1509,7 +1516,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
         if (trend is null)
         {
             HasTrend = false;
-            TrendPoints = null;
+            TrendPoints = NoTrendPoints;
             return;
         }
 

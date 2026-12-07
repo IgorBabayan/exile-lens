@@ -1,0 +1,70 @@
+diff --git a/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs b/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs
+index 4f5fb16..5e08236 100644
+--- a/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs
++++ b/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs
+@@ -512,9 +512,16 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
+     [ObservableProperty]
+     private bool _hasTrend;
+ 
+-    /// <summary>Sparkline inside a <see cref="TrendWidth"/> × <see cref="TrendHeight"/> box.</summary>
++    /// <summary>
++    /// Sparkline inside a <see cref="TrendWidth"/> × <see cref="TrendHeight"/> box; never null, because a
++    /// <c>Polyline</c> bound to null points throws while rendering (even with its row hidden), so "no trend" is
++    /// <see cref="NoTrendPoints"/>.
++    /// </summary>
+     [ObservableProperty]
+-    private IList<Avalonia.Point>? _trendPoints;
++    private IList<Avalonia.Point> _trendPoints = NoTrendPoints;
++
++    /// <summary>Shared empty sparkline: hides the line without allocating per check.</summary>
++    private static readonly Avalonia.Point[] NoTrendPoints = [];
+ 
+     /// <summary>"+12.3%", "−4%".</summary>
+     [ObservableProperty]
+@@ -1509,7 +1516,7 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
+         if (trend is null)
+         {
+             HasTrend = false;
+-            TrendPoints = null;
++            TrendPoints = NoTrendPoints;
+             return;
+         }
+ 
+diff --git a/tests/ExileLens.Tests/ExileLens.Tests.csproj b/tests/ExileLens.Tests/ExileLens.Tests.csproj
+index 91b2d69..6844760 100644
+--- a/tests/ExileLens.Tests/ExileLens.Tests.csproj
++++ b/tests/ExileLens.Tests/ExileLens.Tests.csproj
+@@ -25,6 +25,8 @@
+     <None Include="..\..\src\ExileLens.App\Views\SettingsView.axaml" Link="Views\SettingsView.axaml" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\MainWindow.axaml" Link="Views\MainWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\PriceCheckOverlayView.axaml" Link="Views\PriceCheckOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
++    <!-- The overlay view model needs Avalonia, so its source is checked as text (sparkline binding guards). -->
++    <None Include="..\..\src\ExileLens.App\ViewModels\PriceCheckOverlayViewModel.cs" Link="App\PriceCheckOverlayViewModel.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\MapModifiersView.axaml" Link="Views\MapModifiersView.axaml" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\TradeToastWindow.axaml" Link="Views\TradeToastWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\MapOverlayView.axaml" Link="Views\MapOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
+diff --git a/tests/ExileLens.Tests/PriceTrendTests.cs b/tests/ExileLens.Tests/PriceTrendTests.cs
+index aaf9ecc..a9c4566 100644
+--- a/tests/ExileLens.Tests/PriceTrendTests.cs
++++ b/tests/ExileLens.Tests/PriceTrendTests.cs
+@@ -165,6 +165,20 @@ public sealed class PriceTrendTests
+         Assert.AreSame(detail.Parent, row.Parent, "shown in the price card, next to the estimate's source");
+     }
+ 
++    [TestMethod]
++    public void OverlayNeverBindsNullSparklinePoints()
++    {
++        // A Polyline bound to null points throws ArgumentNullException('collection') while rendering, even when its row
++        // is hidden, which crashed price checks of items without a trend (e.g. a Crown of Thorns priced from listings).
++        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "App", "PriceCheckOverlayViewModel.cs.txt"));
++
++        StringAssert.Contains(source, "private IList<Avalonia.Point> _trendPoints = NoTrendPoints;", "starts empty, not null");
++        StringAssert.Contains(source, "private static readonly Avalonia.Point[] NoTrendPoints = [];", "one shared empty sparkline");
++        StringAssert.Contains(source, "TrendPoints = NoTrendPoints;", "clearing the trend resets to the empty sparkline");
++        Assert.IsFalse(source.Contains("TrendPoints = null", StringComparison.Ordinal), "never cleared to null");
++        Assert.IsFalse(source.Contains("IList<Avalonia.Point>? _trendPoints", StringComparison.Ordinal), "not nullable");
++    }
++
+     /// <summary>poe.ninja stand-in: the tattoo is listed with a falling sparkline under its own overview.</summary>
+     private sealed class NinjaHandler : HttpMessageHandler
+     {
