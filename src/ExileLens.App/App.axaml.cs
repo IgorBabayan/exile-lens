@@ -57,14 +57,20 @@ public sealed partial class App : Avalonia.Application
 
         var mainVm = _services.GetRequiredService<MainWindowViewModel>();
         var window = new MainWindow { DataContext = mainVm };
-        desktop.MainWindow = window;
         _services.GetRequiredService<AvaloniaClipboardService>().Attach(window);
-        if (!StartMinimized && !settings.Current.General.StartMinimized)
+        if (StartupWindowPolicy.ShouldStartHidden(StartMinimized, settings.Current.General.StartMinimized))
         {
+            // StartWithClassicDesktopLifetime calls MainWindow?.Show() right after this method returns, so the window
+            // is published to the lifetime only once the main loop runs; until then it stays hidden in the tray.
+            Dispatcher.UIThread.Post(() => desktop.MainWindow ??= window);
+        }
+        else
+        {
+            desktop.MainWindow = window;
             window.Show();
         }
 
-        _tray = ActivatorUtilities.CreateInstance<TrayController>(_services, desktop);
+        _tray = ActivatorUtilities.CreateInstance<TrayController>(_services, desktop, window);
         _tray.Install();
 
         // Flush pending writes synchronously on exit; FlushAsync never needs the UI thread.
