@@ -72,6 +72,10 @@ public sealed partial class App : Avalonia.Application
         _tray = ActivatorUtilities.CreateInstance<TrayController>(_services, desktop, window);
         _tray.Install();
 
+        // A self-update installs silently and starts the new version: exit so the installer can replace the files.
+        _services.GetRequiredService<SettingsViewModel>().ExitRequested +=
+            (_, _) => Dispatcher.UIThread.Post(() => _tray?.Exit());
+
         // Flush pending writes synchronously on exit; FlushAsync never needs the UI thread.
         desktop.Exit += (_, _) => FlushAsync().GetAwaiter().GetResult();
         if (Instance is { } instance)

@@ -21,6 +21,7 @@
     <None Include="Fixtures\**\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\.github\workflows\*.yml" Link="Workflows\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\build\linux\package.sh" Link="Packaging\linux-package.sh" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\build\windows\installer.iss" Link="Packaging\windows-installer.iss" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Themes\ScrollBar.axaml" Link="Themes\ScrollBar.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\SettingsView.axaml" Link="Views\SettingsView.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MainWindow.axaml" Link="Views\MainWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
