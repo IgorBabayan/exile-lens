@@ -582,6 +582,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
 
     /// <summary>Runs only when the user clicks "Download and install" (explicit confirmation).</summary>
+    /// <summary>Raised when an update is being installed that restarts Exile Lens: the app must exit now.</summary>
+    public event EventHandler? ExitRequested;
+
     [RelayCommand]
     private async Task InstallUpdateAsync()
     {
@@ -597,7 +600,12 @@ public sealed partial class SettingsViewModel : PageViewModel
             var path = await _updates.DownloadAsync(_update, progress, CancellationToken.None);
             UpdateStatus = "Download verified. Starting the installer — your settings and profiles are kept.";
             await _settings.FlushAsync();
-            _updates.Install(path);
+            if (_updates.Install(path))
+            {
+                // The installer replaces the files and starts the new version: exit so nothing is locked.
+                UpdateStatus = "Download verified. Exile Lens restarts after the update — your settings and profiles are kept.";
+                ExitRequested?.Invoke(this, EventArgs.Empty);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or InvalidOperationException or IOException)
         {

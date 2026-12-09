@@ -150,7 +150,11 @@ public interface IUpdateService
     Task<string> DownloadAsync(UpdateInfo update, IProgress<double>? progress, CancellationToken cancellationToken);
 
     /// <summary>Starts the installer / reveals the package. Settings live in the user data folder and are untouched.</summary>
-    void Install(string downloadedPath);
+    /// <returns>
+    /// <c>true</c> when the installer replaces the running app and starts the new version afterwards (Windows): the
+    /// caller must exit right away. <c>false</c> when the user finishes the update themselves.
+    /// </returns>
+    bool Install(string downloadedPath);
 }
 
 public static class PlatformAssetMatcher

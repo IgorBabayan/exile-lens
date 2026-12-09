@@ -151,12 +151,21 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
         return target;
     }
 
-    public void Install(string downloadedPath)
+    public bool Install(string downloadedPath)
     {
         ProcessStartInfo psi;
+        var restarts = false;
         if (OperatingSystem.IsWindows() && downloadedPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
-            psi = new ProcessStartInfo(downloadedPath) { UseShellExecute = true };
+            // Silent in-place upgrade that starts the new version: an update started from Exile Lens itself always
+            // restarts it. App Launcher installs with /RELAUNCH=0 and decides on its own whether to start the app.
+            var logPath = Path.Combine(Path.GetDirectoryName(downloadedPath)!, "install.log");
+            psi = new ProcessStartInfo(downloadedPath)
+            {
+                UseShellExecute = true,
+                Arguments = BuildWindowsInstallerArguments(logPath),
+            };
+            restarts = true;
         }
         else if (OperatingSystem.IsMacOS())
         {
@@ -173,7 +182,18 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
         }
 
         Process.Start(psi)?.Dispose();
+        return restarts;
     }
+
+    /// <summary>Command line of the silent self-update installer (see build/windows/installer.iss).</summary>
+    /// <remarks>
+    /// /VERYSILENT              no wizard and no progress window
+    /// /CLOSEAPPLICATIONS       close Exile Lens if it is still running when files are replaced
+    /// /NORESTARTAPPLICATIONS   do not let Restart Manager start it again...
+    /// /RELAUNCH=1              ...because the installer script starts it itself after installation
+    /// </remarks>
+    internal static string BuildWindowsInstallerArguments(string logPath) =>
+        $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS /RELAUNCH=1 /LOG=\"{logPath}\"";
 
     internal static (SemanticVersion Version, string Tag, string Name, string Notes, string HtmlUrl, List<UpdateAsset> Assets)? ParseRelease(
         JsonElement root, out string? checksumUrl, out string? signatureUrl)

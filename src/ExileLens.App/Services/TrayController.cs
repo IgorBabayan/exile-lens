@@ -132,7 +132,8 @@ internal sealed class TrayController(
     // to the lifetime after the main loop starts, so the lifetime does not show it on launch.
     private void ShowWindow() => App.ShowMainWindow(window);
 
-    private void Exit()
+    /// <summary>Quits the app (tray "Exit", closing the window without "close to tray", self-update).</summary>
+    public void Exit()
     {
         _exiting = true;
         desktop.Shutdown();

@@ -41,5 +41,15 @@ Name: "{autodesktop}\Exile Lens"; Filename: "{app}\ExileLens.exe"; Tasks: deskto
 
 [Run]
 Filename: "{app}\ExileLens.exe"; Description: "{cm:LaunchProgram,Exile Lens}"; Flags: nowait postinstall skipifsilent
+; Self-update (silent install started by Exile Lens with /RELAUNCH=1): start the new version again.
+; App Launcher installs with /RELAUNCH=0 and starts the app itself only if its "Start app after update" setting is on.
+; runasoriginaluser keeps the app un-elevated.
+Filename: "{app}\ExileLens.exe"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 ; Settings, profiles and history live in %APPDATA%\ExileLens and are intentionally left untouched on upgrade/uninstall.
+
+[Code]
+function ShouldRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
