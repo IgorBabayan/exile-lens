@@ -12,6 +12,7 @@ namespace ExileLens.App.Services;
 /// <summary>System tray icon and menu. Closing the main window keeps shortcuts alive; only "Exit" quits.</summary>
 internal sealed class TrayController(
     IClassicDesktopStyleApplicationLifetime desktop,
+    Window window,
     ISettingsService settings,
     IModifierProfileService profiles,
     IGameDetectionService detection,
@@ -34,32 +35,29 @@ internal sealed class TrayController(
         settings.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
         profiles.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
 
-        if (desktop.MainWindow is { } window)
+        window.Closing += (_, e) =>
         {
-            window.Closing += (_, e) =>
+            if (settings.Current.General.CloseToTray && !_exiting)
             {
-                if (settings.Current.General.CloseToTray && !_exiting)
-                {
-                    e.Cancel = true;
-                    window.Hide();
-                }
-            };
-            // With "close to tray" off, closing the window exits the app (shortcuts stop with it).
-            window.Closed += (_, _) =>
+                e.Cancel = true;
+                window.Hide();
+            }
+        };
+        // With "close to tray" off, closing the window exits the app (shortcuts stop with it).
+        window.Closed += (_, _) =>
+        {
+            if (!_exiting)
             {
-                if (!_exiting)
-                {
-                    Exit();
-                }
-            };
-            window.PropertyChanged += (_, e) =>
+                Exit();
+            }
+        };
+        window.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized && settings.Current.General.MinimizeToTray)
             {
-                if (e.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized && settings.Current.General.MinimizeToTray)
-                {
-                    window.Hide();
-                }
-            };
-        }
+                window.Hide();
+            }
+        };
     }
 
     private bool _exiting;
@@ -130,13 +128,9 @@ internal sealed class TrayController(
         return item;
     }
 
-    private void ShowWindow()
-    {
-        if (desktop.MainWindow is { } window)
-        {
-            App.ShowMainWindow(window);
-        }
-    }
+    // The window is passed in rather than read from the lifetime: when starting minimized it is only published
+    // to the lifetime after the main loop starts, so the lifetime does not show it on launch.
+    private void ShowWindow() => App.ShowMainWindow(window);
 
     private void Exit()
     {
