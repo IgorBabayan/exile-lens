@@ -30,6 +30,7 @@
     <!-- App start-up and tray wiring need Avalonia, so their sources are checked as text (start minimized guards). -->
     <None Include="..\..\src\ExileLens.App\App.axaml.cs" Link="App\App.axaml.cs.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Services\TrayController.cs" Link="App\TrayController.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ExileLens.App\Program.cs" Link="App\Program.cs.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MapModifiersView.axaml" Link="Views\MapModifiersView.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\TradeToastWindow.axaml" Link="Views\TradeToastWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ExileLens.App\Views\MapOverlayView.axaml" Link="Views\MapOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
@@ -45,6 +46,9 @@
     <Compile Include="..\..\src\ExileLens.App\ViewModels\BulkObservableCollection.cs" Link="App\BulkObservableCollection.cs" />
     <!-- Avalonia-free start-up window policy ("Start minimized to the tray"). -->
     <Compile Include="..\..\src\ExileLens.App\Services\StartupWindowPolicy.cs" Link="App\StartupWindowPolicy.cs" />
+    <!-- Avalonia-free single-instance lock, pipe and launch protocol ("open the running app instead of a second copy"). -->
+    <Compile Include="..\..\src\ExileLens.App\Services\SingleInstance.cs" Link="App\SingleInstance.cs" />
+    <Compile Include="..\..\src\ExileLens.App\Services\InstanceMessages.cs" Link="App\InstanceMessages.cs" />
     <!-- BenchmarkDotNet-free budget checks of the benchmark runner. -->
     <Compile Include="..\..\benchmarks\ExileLens.Benchmarks\Budgets.cs" Link="Benchmarks\Budgets.cs" />
   </ItemGroup>
