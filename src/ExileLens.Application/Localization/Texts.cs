@@ -39,6 +39,7 @@ public static class Texts
     public const string PriceMarketListings = "price.marketListings";
     public const string PriceSellerProfile = "price.sellerProfile";
     public const string PriceOpenTrade = "price.openTrade";
+    public const string PriceSearch = "price.search";
     public const string PriceUnknownSeller = "price.unknownSeller";
     public const string PriceStackOf = "price.stackOf";
     public const string PriceNoListings = "price.noListings";

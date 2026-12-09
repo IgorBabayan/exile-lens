@@ -16,12 +16,14 @@ internal static class Program
     public static int Main(string[] args)
     {
         var action = ParseAction(args);
+        var minimized = args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
         using var instance = SingleInstance.TryAcquire();
         if (!instance.IsPrimary)
         {
-            // Another instance owns the shortcuts: hand over the request and exit without registering anything.
-            SingleInstance.Send(action ?? "show");
-            return 0;
+            // Exile Lens is already running: never start a second copy. Hand the request over (opening the app again
+            // brings the running window to the front) and exit without registering anything.
+            var message = InstanceMessages.ForSecondLaunch(action, minimized);
+            return message is null || SingleInstance.Send(message) ? 0 : 1;
         }
 
         if (action is not null)
@@ -30,7 +32,7 @@ internal static class Program
             return 1;
         }
 
-        App.StartMinimized = args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
+        App.StartMinimized = minimized;
         App.Instance = instance;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
     }

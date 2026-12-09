@@ -15,7 +15,6 @@ using ExileLens.Application.History;
 using ExileLens.Application.Localization;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
-using ExileLens.Application.Platform;
 using ExileLens.Application.Pricing;
 using ExileLens.Application.Settings;
 using ExileLens.Application.Whispers;
@@ -132,24 +131,14 @@ public sealed partial class App : Avalonia.Application
 
     private void OnInstanceMessage(string message, Window window)
     {
-        var coordinator = _services!.GetRequiredService<GameActionCoordinator>();
-        switch (message)
+        if (InstanceMessages.TryGetAction(message, out var action))
         {
-            case "price-check":
-                coordinator.Trigger(HotkeyAction.PriceCheck);
-                break;
-            case "map-check":
-                coordinator.Trigger(HotkeyAction.MapCheck);
-                break;
-            case "close":
-                coordinator.Trigger(HotkeyAction.CloseOverlay);
-                break;
-            case "wiki":
-                coordinator.Trigger(HotkeyAction.WikiLookup);
-                break;
-            default:
-                ShowMainWindow(window);
-                break;
+            _services!.GetRequiredService<GameActionCoordinator>().Trigger(action);
+        }
+        else
+        {
+            // "show" (the app was opened again) and anything unknown: bring the running window up instead of a new copy.
+            ShowMainWindow(window);
         }
     }
 
@@ -159,6 +148,14 @@ public sealed partial class App : Avalonia.Application
         if (window.WindowState == WindowState.Minimized)
         {
             window.WindowState = WindowState.Normal;
+        }
+
+        // Activate alone may only flash the taskbar button when another app (the launcher, the game) has the focus:
+        // a brief Topmost lifts the window above everything first, then focus follows.
+        if (!window.Topmost)
+        {
+            window.Topmost = true;
+            window.Topmost = false;
         }
 
         window.Activate();

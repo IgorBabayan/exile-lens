@@ -1035,14 +1035,21 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
     }
 
     [RelayCommand]
-    private Task RefreshAsync()
+    private Task RefreshAsync() => SearchNowAsync();
+
+    /// <summary>The "Search" button next to "Open on trade": sends the search with the filters shown, right now.</summary>
+    [RelayCommand]
+    private Task SearchAsync() => SearchNowAsync();
+
+    private Task SearchNowAsync()
     {
         if (IsChoosingUnique)
         {
             return Task.CompletedTask;
         }
 
-        // Explicit refresh wins over a pending search: the opening delay or a filter quiet period.
+        // An explicit search wins over every pending wait: the opening delay and the filter quiet period are stopped
+        // so the scheduled search never fires on top of this one.
         StopPendingSearch();
         return RunAsync();
     }

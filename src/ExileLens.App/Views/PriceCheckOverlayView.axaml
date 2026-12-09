@@ -421,13 +421,22 @@
       </StackPanel>
     </StackPanel>
 
-    <Button Classes="accent" HorizontalAlignment="Stretch" Margin="0,16,0,0" Command="{Binding OpenTradeCommand}"
-            IsVisible="{Binding CanOpenTrade}">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock Text="{loc:Tr price.openTrade}" Foreground="{DynamicResource OnAccentBrush}" />
-        <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconExternal}" Stroke="{DynamicResource OnAccentBrush}" />
-      </StackPanel>
-    </Button>
+    <!-- Search sends the request at once (stopping any pending wait); it fills the row when trade cannot be opened. -->
+    <UniformGrid Rows="1" ColumnSpacing="8" Margin="0,16,0,0">
+      <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SearchCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconSearch}" Stroke="{DynamicResource OnAccentBrush}" />
+          <TextBlock Text="{loc:Tr price.search}" Foreground="{DynamicResource OnAccentBrush}" />
+        </StackPanel>
+      </Button>
+      <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenTradeCommand}"
+              IsVisible="{Binding CanOpenTrade}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="{loc:Tr price.openTrade}" Foreground="{DynamicResource OnAccentBrush}" />
+          <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconExternal}" Stroke="{DynamicResource OnAccentBrush}" />
+        </StackPanel>
+      </Button>
+    </UniformGrid>
   </StackPanel>
   </Grid>
 </UserControl>

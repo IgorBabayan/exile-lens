@@ -1,0 +1,653 @@
+From 127f08d44f49b1b0dc0b2ae83ef3e0128d6cf2eb Mon Sep 17 00:00:00 2001
+From: Igor Babayan <igor@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 09:18:33 +0200
+Subject: [PATCH] feat: single running instance and a Search button in the
+ price check
+
+- A second launch never starts another copy: it hands "show" to the running
+  instance (or its --action) and exits. The running window is restored and
+  lifted to the front (brief Topmost + Activate) instead of only flashing the
+  taskbar. A --minimized second launch (autostart) forwards nothing.
+- Launch protocol extracted to InstanceMessages; SingleInstance takes its
+  lock folder and pipe name for tests, and Send reports delivery.
+- Price check: "Search" button next to "Open on trade". It stops the opening
+  delay and the filter quiet period and sends the search at once; it fills
+  the row when trade cannot be opened. Translated (en/uk/ru); the "search
+  soon" hint now points at Search.
+- Tests: SingleInstanceTests (lock, pipe round trip, protocol, wiring) and
+  SearchButtonTests (layout, pending waits stopped before sending, strings).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0145id21C7v6pJeeyN1xoH9q
+---
+ src/ExileLens.App/App.axaml.cs                |  33 ++---
+ src/ExileLens.App/Program.cs                  |  10 +-
+ .../Services/InstanceMessages.cs              |  42 ++++++
+ src/ExileLens.App/Services/SingleInstance.cs  |  36 +++--
+ .../ViewModels/PriceCheckOverlayViewModel.cs  |  11 +-
+ .../Views/PriceCheckOverlayView.axaml         |  23 +++-
+ .../Localization/Strings/en.json              |   3 +-
+ .../Localization/Strings/ru.json              |   3 +-
+ .../Localization/Strings/uk.json              |   3 +-
+ .../Localization/Texts.cs                     |   1 +
+ tests/ExileLens.Tests/ExileLens.Tests.csproj  |   4 +
+ tests/ExileLens.Tests/SearchButtonTests.cs    |  70 ++++++++++
+ tests/ExileLens.Tests/SingleInstanceTests.cs  | 130 ++++++++++++++++++
+ 13 files changed, 322 insertions(+), 47 deletions(-)
+ create mode 100644 src/ExileLens.App/Services/InstanceMessages.cs
+ create mode 100644 tests/ExileLens.Tests/SearchButtonTests.cs
+ create mode 100644 tests/ExileLens.Tests/SingleInstanceTests.cs
+
+diff --git a/src/ExileLens.App/App.axaml.cs b/src/ExileLens.App/App.axaml.cs
+index e005b4a..709c7a6 100644
+--- a/src/ExileLens.App/App.axaml.cs
++++ b/src/ExileLens.App/App.axaml.cs
+@@ -15,7 +15,6 @@ using ExileLens.Application.History;
+ using ExileLens.Application.Localization;
+ using ExileLens.Application.Maps;
+ using ExileLens.Application.Market;
+-using ExileLens.Application.Platform;
+ using ExileLens.Application.Pricing;
+ using ExileLens.Application.Settings;
+ using ExileLens.Application.Whispers;
+@@ -132,24 +131,14 @@ public sealed partial class App : Avalonia.Application
+ 
+     private void OnInstanceMessage(string message, Window window)
+     {
+-        var coordinator = _services!.GetRequiredService<GameActionCoordinator>();
+-        switch (message)
++        if (InstanceMessages.TryGetAction(message, out var action))
+         {
+-            case "price-check":
+-                coordinator.Trigger(HotkeyAction.PriceCheck);
+-                break;
+-            case "map-check":
+-                coordinator.Trigger(HotkeyAction.MapCheck);
+-                break;
+-            case "close":
+-                coordinator.Trigger(HotkeyAction.CloseOverlay);
+-                break;
+-            case "wiki":
+-                coordinator.Trigger(HotkeyAction.WikiLookup);
+-                break;
+-            default:
+-                ShowMainWindow(window);
+-                break;
++            _services!.GetRequiredService<GameActionCoordinator>().Trigger(action);
++        }
++        else
++        {
++            // "show" (the app was opened again) and anything unknown: bring the running window up instead of a new copy.
++            ShowMainWindow(window);
+         }
+     }
+ 
+@@ -161,6 +150,14 @@ public sealed partial class App : Avalonia.Application
+             window.WindowState = WindowState.Normal;
+         }
+ 
++        // Activate alone may only flash the taskbar button when another app (the launcher, the game) has the focus:
++        // a brief Topmost lifts the window above everything first, then focus follows.
++        if (!window.Topmost)
++        {
++            window.Topmost = true;
++            window.Topmost = false;
++        }
++
+         window.Activate();
+     }
+ 
+diff --git a/src/ExileLens.App/Program.cs b/src/ExileLens.App/Program.cs
+index 5aac9b7..a2273a0 100644
+--- a/src/ExileLens.App/Program.cs
++++ b/src/ExileLens.App/Program.cs
+@@ -16,12 +16,14 @@ internal static class Program
+     public static int Main(string[] args)
+     {
+         var action = ParseAction(args);
++        var minimized = args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
+         using var instance = SingleInstance.TryAcquire();
+         if (!instance.IsPrimary)
+         {
+-            // Another instance owns the shortcuts: hand over the request and exit without registering anything.
+-            SingleInstance.Send(action ?? "show");
+-            return 0;
++            // Exile Lens is already running: never start a second copy. Hand the request over (opening the app again
++            // brings the running window to the front) and exit without registering anything.
++            var message = InstanceMessages.ForSecondLaunch(action, minimized);
++            return message is null || SingleInstance.Send(message) ? 0 : 1;
+         }
+ 
+         if (action is not null)
+@@ -30,7 +32,7 @@ internal static class Program
+             return 1;
+         }
+ 
+-        App.StartMinimized = args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
++        App.StartMinimized = minimized;
+         App.Instance = instance;
+         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+     }
+diff --git a/src/ExileLens.App/Services/InstanceMessages.cs b/src/ExileLens.App/Services/InstanceMessages.cs
+new file mode 100644
+index 0000000..4a91fa6
+--- /dev/null
++++ b/src/ExileLens.App/Services/InstanceMessages.cs
+@@ -0,0 +1,42 @@
++using ExileLens.Application.Platform;
++
++namespace ExileLens.App.Services;
++
++/// <summary>
++/// The one-line protocol between a second launch and the running (primary) instance. Avalonia-free so it is unit-tested.
++/// </summary>
++internal static class InstanceMessages
++{
++    /// <summary>Bring the running instance's main window to the front.</summary>
++    public const string Show = "show";
++
++    /// <summary>
++    /// What a second launch forwards to the running instance: its <c>--action</c>, otherwise <see cref="Show"/> so opening
++    /// the app again brings the existing window up. A <c>--minimized</c> launch (autostart entry) forwards nothing: the
++    /// app is already running and must not pop its window over the game.
++    /// </summary>
++    public static string? ForSecondLaunch(string? action, bool minimized) => action ?? (minimized ? null : Show);
++
++    /// <summary>Maps a forwarded <c>--action</c> to its shortcut action; false for <see cref="Show"/> and unknown messages.</summary>
++    public static bool TryGetAction(string message, out HotkeyAction action)
++    {
++        switch (message)
++        {
++            case "price-check":
++                action = HotkeyAction.PriceCheck;
++                return true;
++            case "map-check":
++                action = HotkeyAction.MapCheck;
++                return true;
++            case "close":
++                action = HotkeyAction.CloseOverlay;
++                return true;
++            case "wiki":
++                action = HotkeyAction.WikiLookup;
++                return true;
++            default:
++                action = default;
++                return false;
++        }
++    }
++}
+diff --git a/src/ExileLens.App/Services/SingleInstance.cs b/src/ExileLens.App/Services/SingleInstance.cs
+index daf83cf..86079c8 100644
+--- a/src/ExileLens.App/Services/SingleInstance.cs
++++ b/src/ExileLens.App/Services/SingleInstance.cs
+@@ -12,40 +12,45 @@ namespace ExileLens.App.Services;
+ /// </summary>
+ internal sealed class SingleInstance : IDisposable
+ {
+-    private static readonly string PipeName = $"exile-lens-{Environment.UserName}";
++    private static readonly string DefaultPipeName = $"exile-lens-{Environment.UserName}";
+     private readonly FileStream? _lock;
++    private readonly string _pipeName;
+     private readonly CancellationTokenSource _cts = new();
+ 
+-    private SingleInstance(FileStream? lockStream)
++    private SingleInstance(FileStream? lockStream, string pipeName)
+     {
+         _lock = lockStream;
++        _pipeName = pipeName;
+     }
+ 
+     public bool IsPrimary => _lock is not null;
+ 
+     public event Action<string>? MessageReceived;
+ 
+-    public static SingleInstance TryAcquire()
++    public static SingleInstance TryAcquire() =>
++        TryAcquire(
++            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "ExileLens"),
++            DefaultPipeName);
++
++    /// <summary>Takes the lock in <paramref name="dir"/> and listens on <paramref name="pipeName"/> (tests use their own).</summary>
++    internal static SingleInstance TryAcquire(string dir, string pipeName)
+     {
+         try
+         {
+-            var dir = Path.Combine(
+-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
+-                "ExileLens");
+             Directory.CreateDirectory(dir);
+ 
+             // FileShare.None: a second open fails with a sharing violation on Windows and an flock(LOCK_EX) conflict on Unix.
+             // The file is intentionally never deleted: unlinking a locked file on Unix would let two processes lock different inodes.
+             var stream = new FileStream(Path.Combine(dir, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None);
+-            return new SingleInstance(stream);
++            return new SingleInstance(stream, pipeName);
+         }
+         catch (IOException)
+         {
+-            return new SingleInstance(null);
++            return new SingleInstance(null, pipeName);
+         }
+         catch (UnauthorizedAccessException)
+         {
+-            return new SingleInstance(null);
++            return new SingleInstance(null, pipeName);
+         }
+     }
+ 
+@@ -57,7 +62,7 @@ internal sealed class SingleInstance : IDisposable
+             {
+                 try
+                 {
+-                    await using var server = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
++                    await using var server = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                     await server.WaitForConnectionAsync(_cts.Token).ConfigureAwait(false);
+                     using var reader = new StreamReader(server, Encoding.UTF8);
+                     var message = await reader.ReadLineAsync(_cts.Token).ConfigureAwait(false);
+@@ -78,7 +83,10 @@ internal sealed class SingleInstance : IDisposable
+         });
+     }
+ 
+-    public static void Send(string message)
++    /// <summary>Hands <paramref name="message"/> to the running instance. False when it could not be reached.</summary>
++    public static bool Send(string message) => Send(message, DefaultPipeName, 5000);
++
++    internal static bool Send(string message, string pipeName, int timeoutMs)
+     {
+         if (OperatingSystem.IsWindows())
+         {
+@@ -89,16 +97,18 @@ internal sealed class SingleInstance : IDisposable
+ 
+         try
+         {
+-            using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
++            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+ 
+             // Generous timeout: the primary may still be starting up and not listening yet; Connect polls until the pipe appears.
+-            client.Connect(5000);
++            client.Connect(timeoutMs);
+             using var writer = new StreamWriter(client, Encoding.UTF8);
+             writer.WriteLine(message);
++            return true;
+         }
+         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+         {
+             Console.Error.WriteLine($"Could not reach the running Exile Lens instance: {ex.Message}");
++            return false;
+         }
+     }
+ 
+diff --git a/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs b/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs
+index 5e08236..b33a2eb 100644
+--- a/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs
++++ b/src/ExileLens.App/ViewModels/PriceCheckOverlayViewModel.cs
+@@ -1035,14 +1035,21 @@ public sealed partial class PriceCheckOverlayViewModel : ObservableObject, IOver
+     }
+ 
+     [RelayCommand]
+-    private Task RefreshAsync()
++    private Task RefreshAsync() => SearchNowAsync();
++
++    /// <summary>The "Search" button next to "Open on trade": sends the search with the filters shown, right now.</summary>
++    [RelayCommand]
++    private Task SearchAsync() => SearchNowAsync();
++
++    private Task SearchNowAsync()
+     {
+         if (IsChoosingUnique)
+         {
+             return Task.CompletedTask;
+         }
+ 
+-        // Explicit refresh wins over a pending search: the opening delay or a filter quiet period.
++        // An explicit search wins over every pending wait: the opening delay and the filter quiet period are stopped
++        // so the scheduled search never fires on top of this one.
+         StopPendingSearch();
+         return RunAsync();
+     }
+diff --git a/src/ExileLens.App/Views/PriceCheckOverlayView.axaml b/src/ExileLens.App/Views/PriceCheckOverlayView.axaml
+index a78f239..2a899ef 100644
+--- a/src/ExileLens.App/Views/PriceCheckOverlayView.axaml
++++ b/src/ExileLens.App/Views/PriceCheckOverlayView.axaml
+@@ -421,13 +421,22 @@
+       </StackPanel>
+     </StackPanel>
+ 
+-    <Button Classes="accent" HorizontalAlignment="Stretch" Margin="0,16,0,0" Command="{Binding OpenTradeCommand}"
+-            IsVisible="{Binding CanOpenTrade}">
+-      <StackPanel Orientation="Horizontal" Spacing="8">
+-        <TextBlock Text="{loc:Tr price.openTrade}" Foreground="{DynamicResource OnAccentBrush}" />
+-        <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconExternal}" Stroke="{DynamicResource OnAccentBrush}" />
+-      </StackPanel>
+-    </Button>
++    <!-- Search sends the request at once (stopping any pending wait); it fills the row when trade cannot be opened. -->
++    <UniformGrid Rows="1" ColumnSpacing="8" Margin="0,16,0,0">
++      <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SearchCommand}">
++        <StackPanel Orientation="Horizontal" Spacing="8">
++          <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconSearch}" Stroke="{DynamicResource OnAccentBrush}" />
++          <TextBlock Text="{loc:Tr price.search}" Foreground="{DynamicResource OnAccentBrush}" />
++        </StackPanel>
++      </Button>
++      <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenTradeCommand}"
++              IsVisible="{Binding CanOpenTrade}">
++        <StackPanel Orientation="Horizontal" Spacing="8">
++          <TextBlock Text="{loc:Tr price.openTrade}" Foreground="{DynamicResource OnAccentBrush}" />
++          <Path Classes="icon" Width="13" Height="13" Data="{StaticResource IconExternal}" Stroke="{DynamicResource OnAccentBrush}" />
++        </StackPanel>
++      </Button>
++    </UniformGrid>
+   </StackPanel>
+   </Grid>
+ </UserControl>
+diff --git a/src/ExileLens.Application/Localization/Strings/en.json b/src/ExileLens.Application/Localization/Strings/en.json
+index 0d8e3a8..b47fe3d 100644
+--- a/src/ExileLens.Application/Localization/Strings/en.json
++++ b/src/ExileLens.Application/Localization/Strings/en.json
+@@ -22,7 +22,7 @@
+   "price.anyUnique": "Any unique on this base",
+   "price.anyUniqueTip": "Search every unique on this base",
+   "price.estimated": "Estimated market value",
+-  "price.searchSoon": "Searching the market in a moment — press refresh to search now.",
++  "price.searchSoon": "Searching the market in a moment — press Search to search now.",
+   "price.unavailable": "Unavailable",
+   "price.trendTip": "poe.ninja price change over the window shown",
+   "price.filtersChanged": "Filters changed — searching when you stop editing…",
+@@ -33,6 +33,7 @@
+   "price.marketListings": "Market listings",
+   "price.sellerProfile": "Open seller profile",
+   "price.openTrade": "Open in trade website",
++  "price.search": "Search",
+   "price.unknownSeller": "Unknown seller",
+   "price.stackOf": " · stack of {0}: {1}",
+   "price.matchingListings.one": "{0} matching listing · {1}",
+diff --git a/src/ExileLens.Application/Localization/Strings/ru.json b/src/ExileLens.Application/Localization/Strings/ru.json
+index b20b29f..b94865b 100644
+--- a/src/ExileLens.Application/Localization/Strings/ru.json
++++ b/src/ExileLens.Application/Localization/Strings/ru.json
+@@ -22,7 +22,7 @@
+   "price.anyUnique": "Любой уникальный на этой основе",
+   "price.anyUniqueTip": "Искать все уникальные предметы на этой основе",
+   "price.estimated": "Ориентировочная рыночная цена",
+-  "price.searchSoon": "Поиск на рынке начнётся через мгновение — нажмите «Обновить», чтобы искать сейчас.",
++  "price.searchSoon": "Поиск на рынке начнётся через мгновение — нажмите «Искать», чтобы искать сейчас.",
+   "price.unavailable": "Недоступно",
+   "price.trendTip": "Изменение цены на poe.ninja за указанный период",
+   "price.filtersChanged": "Фильтры изменены — поиск начнётся, как только вы закончите редактирование…",
+@@ -33,6 +33,7 @@
+   "price.marketListings": "Лоты на рынке",
+   "price.sellerProfile": "Открыть профиль продавца",
+   "price.openTrade": "Открыть на сайте торговли",
++  "price.search": "Искать",
+   "price.unknownSeller": "Неизвестный продавец",
+   "price.stackOf": " · стопка из {0}: {1}",
+   "price.matchingListings.one": "{0} подходящий лот · {1}",
+diff --git a/src/ExileLens.Application/Localization/Strings/uk.json b/src/ExileLens.Application/Localization/Strings/uk.json
+index 99ad5b6..9279979 100644
+--- a/src/ExileLens.Application/Localization/Strings/uk.json
++++ b/src/ExileLens.Application/Localization/Strings/uk.json
+@@ -22,7 +22,7 @@
+   "price.anyUnique": "Будь-який унікальний на цій основі",
+   "price.anyUniqueTip": "Шукати всі унікальні предмети на цій основі",
+   "price.estimated": "Орієнтовна ринкова ціна",
+-  "price.searchSoon": "Пошук на ринку почнеться за мить — натисніть «Оновити», щоб шукати зараз.",
++  "price.searchSoon": "Пошук на ринку почнеться за мить — натисніть «Шукати», щоб шукати зараз.",
+   "price.unavailable": "Недоступно",
+   "price.trendTip": "Зміна ціни на poe.ninja за вказаний період",
+   "price.filtersChanged": "Фільтри змінено — пошук почнеться, щойно ви закінчите редагування…",
+@@ -33,6 +33,7 @@
+   "price.marketListings": "Лоти на ринку",
+   "price.sellerProfile": "Відкрити профіль продавця",
+   "price.openTrade": "Відкрити на сайті торгівлі",
++  "price.search": "Шукати",
+   "price.unknownSeller": "Невідомий продавець",
+   "price.stackOf": " · стос з {0}: {1}",
+   "price.matchingListings.one": "{0} відповідний лот · {1}",
+diff --git a/src/ExileLens.Application/Localization/Texts.cs b/src/ExileLens.Application/Localization/Texts.cs
+index d5d4b63..5191096 100644
+--- a/src/ExileLens.Application/Localization/Texts.cs
++++ b/src/ExileLens.Application/Localization/Texts.cs
+@@ -39,6 +39,7 @@ public static class Texts
+     public const string PriceMarketListings = "price.marketListings";
+     public const string PriceSellerProfile = "price.sellerProfile";
+     public const string PriceOpenTrade = "price.openTrade";
++    public const string PriceSearch = "price.search";
+     public const string PriceUnknownSeller = "price.unknownSeller";
+     public const string PriceStackOf = "price.stackOf";
+     public const string PriceNoListings = "price.noListings";
+diff --git a/tests/ExileLens.Tests/ExileLens.Tests.csproj b/tests/ExileLens.Tests/ExileLens.Tests.csproj
+index 7cee05f..c25983c 100644
+--- a/tests/ExileLens.Tests/ExileLens.Tests.csproj
++++ b/tests/ExileLens.Tests/ExileLens.Tests.csproj
+@@ -30,6 +30,7 @@
+     <!-- App start-up and tray wiring need Avalonia, so their sources are checked as text (start minimized guards). -->
+     <None Include="..\..\src\ExileLens.App\App.axaml.cs" Link="App\App.axaml.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Services\TrayController.cs" Link="App\TrayController.cs.txt" CopyToOutputDirectory="PreserveNewest" />
++    <None Include="..\..\src\ExileLens.App\Program.cs" Link="App\Program.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\MapModifiersView.axaml" Link="Views\MapModifiersView.axaml" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\TradeToastWindow.axaml" Link="Views\TradeToastWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
+     <None Include="..\..\src\ExileLens.App\Views\MapOverlayView.axaml" Link="Views\MapOverlayView.axaml" CopyToOutputDirectory="PreserveNewest" />
+@@ -45,6 +46,9 @@
+     <Compile Include="..\..\src\ExileLens.App\ViewModels\BulkObservableCollection.cs" Link="App\BulkObservableCollection.cs" />
+     <!-- Avalonia-free start-up window policy ("Start minimized to the tray"). -->
+     <Compile Include="..\..\src\ExileLens.App\Services\StartupWindowPolicy.cs" Link="App\StartupWindowPolicy.cs" />
++    <!-- Avalonia-free single-instance lock, pipe and launch protocol ("open the running app instead of a second copy"). -->
++    <Compile Include="..\..\src\ExileLens.App\Services\SingleInstance.cs" Link="App\SingleInstance.cs" />
++    <Compile Include="..\..\src\ExileLens.App\Services\InstanceMessages.cs" Link="App\InstanceMessages.cs" />
+     <!-- BenchmarkDotNet-free budget checks of the benchmark runner. -->
+     <Compile Include="..\..\benchmarks\ExileLens.Benchmarks\Budgets.cs" Link="Benchmarks\Budgets.cs" />
+   </ItemGroup>
+diff --git a/tests/ExileLens.Tests/SearchButtonTests.cs b/tests/ExileLens.Tests/SearchButtonTests.cs
+new file mode 100644
+index 0000000..d4d09dd
+--- /dev/null
++++ b/tests/ExileLens.Tests/SearchButtonTests.cs
+@@ -0,0 +1,70 @@
++using System.Xml.Linq;
++using ExileLens.Application.Localization;
++
++namespace ExileLens.Tests;
++
++/// <summary>
++/// The "Search" button next to "Open on trade": it sends the search at once and stops every pending wait (the opening
++/// delay and the filter quiet period) so no scheduled search fires after it.
++/// </summary>
++[TestClass]
++public sealed class SearchButtonTests
++{
++    private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
++    private static readonly Lazy<string> ViewModelSource = new(() =>
++        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "App", "PriceCheckOverlayViewModel.cs.txt")));
++
++    private static XDocument View() =>
++        XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Views", "PriceCheckOverlayView.axaml"));
++
++    [TestMethod]
++    public void SearchSitsNextToOpenOnTrade()
++    {
++        var buttons = View().Descendants(Avalonia + "Button").ToList();
++        var search = buttons.Single(b => (string?)b.Attribute("Command") == "{Binding SearchCommand}");
++        var trade = buttons.Single(b => (string?)b.Attribute("Command") == "{Binding OpenTradeCommand}");
++
++        Assert.AreSame(search.Parent, trade.Parent, "both buttons share one row");
++        Assert.AreEqual(Avalonia + "UniformGrid", search.Parent!.Name, "equal widths; Search fills the row when trade is hidden");
++        Assert.AreEqual("1", (string?)search.Parent.Attribute("Rows"));
++        Assert.IsNull(search.Attribute("IsVisible"), "Search is always offered, even for bulk items without a trade link");
++        Assert.AreEqual("{Binding CanOpenTrade}", (string?)trade.Attribute("IsVisible"));
++        Assert.IsTrue(search.Descendants(Avalonia + "TextBlock").Any(t => (string?)t.Attribute("Text") == "{loc:Tr price.search}"));
++    }
++
++    [TestMethod]
++    public void SearchStopsPendingWaitsBeforeSending()
++    {
++        var source = ViewModelSource.Value;
++        StringAssert.Contains(source, "private Task SearchAsync() => SearchNowAsync();");
++        StringAssert.Contains(source, "private Task RefreshAsync() => SearchNowAsync();");
++
++        var body = source[source.IndexOf("private Task SearchNowAsync()", StringComparison.Ordinal)..];
++        body = body[..body.IndexOf("\n    }", StringComparison.Ordinal)];
++        var stop = body.IndexOf("StopPendingSearch();", StringComparison.Ordinal);
++        var run = body.IndexOf("return RunAsync();", StringComparison.Ordinal);
++        Assert.IsTrue(stop >= 0 && run > stop, "the opening delay and filter quiet period are stopped before the search is sent");
++        StringAssert.Contains(body, "if (IsChoosingUnique)"); // no search before a unique is picked
++    }
++
++    [TestMethod]
++    public void StopPendingSearchClearsEveryWait()
++    {
++        var source = ViewModelSource.Value;
++        var body = source[source.IndexOf("private void StopPendingSearch()", StringComparison.Ordinal)..];
++        body = body[..body.IndexOf("\n    }", StringComparison.Ordinal)];
++        foreach (var step in new[] { "_debounce.Stop();", "_quiet.Cancel();", "IsSearchPending = false;", "IsWaitingToSearch = false;" })
++        {
++            StringAssert.Contains(body, step);
++        }
++    }
++
++    [TestMethod]
++    public void SearchLabelIsTranslated()
++    {
++        foreach (var language in Localizer.Languages)
++        {
++            Assert.IsTrue(Localizer.Table(language.Code).TryGetValue(Texts.PriceSearch, out var text) && text.Length > 0, language.Code);
++        }
++    }
++}
+diff --git a/tests/ExileLens.Tests/SingleInstanceTests.cs b/tests/ExileLens.Tests/SingleInstanceTests.cs
+new file mode 100644
+index 0000000..fd6ee87
+--- /dev/null
++++ b/tests/ExileLens.Tests/SingleInstanceTests.cs
+@@ -0,0 +1,130 @@
++using ExileLens.App.Services;
++using ExileLens.Application.Platform;
++
++namespace ExileLens.Tests;
++
++/// <summary>
++/// Only one Exile Lens runs per user: a second launch never starts another copy, it hands its request to the running
++/// instance (opening the app again brings the existing window to the front) and exits.
++/// </summary>
++[TestClass]
++public sealed class SingleInstanceTests
++{
++    private static readonly Lazy<string> ProgramSource = new(() => Read("Program.cs.txt"));
++    private static readonly Lazy<string> AppSource = new(() => Read("App.axaml.cs.txt"));
++
++    private string _dir = null!;
++    private string _pipe = null!;
++
++    [TestInitialize]
++    public void Init()
++    {
++        _dir = Path.Combine(Path.GetTempPath(), "exile-lens-tests", Guid.NewGuid().ToString("N"));
++        _pipe = $"el-test-{Guid.NewGuid():N}"[..20];
++    }
++
++    [TestCleanup]
++    public void Cleanup()
++    {
++        try
++        {
++            Directory.Delete(_dir, recursive: true);
++        }
++        catch (IOException)
++        {
++        }
++    }
++
++    [TestMethod]
++    public void SecondAcquireIsNotPrimaryWhileTheFirstRuns()
++    {
++        using var first = SingleInstance.TryAcquire(_dir, _pipe);
++        using var second = SingleInstance.TryAcquire(_dir, _pipe);
++
++        Assert.IsTrue(first.IsPrimary);
++        Assert.IsFalse(second.IsPrimary, "a second launch must not become another running copy");
++    }
++
++    [TestMethod]
++    public void LockIsReleasedWhenTheRunningInstanceExits()
++    {
++        SingleInstance.TryAcquire(_dir, _pipe).Dispose();
++
++        using var next = SingleInstance.TryAcquire(_dir, _pipe);
++        Assert.IsTrue(next.IsPrimary);
++    }
++
++    [TestMethod]
++    public async Task SecondLaunchReachesTheRunningInstance()
++    {
++        using var primary = SingleInstance.TryAcquire(_dir, _pipe);
++        var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
++        primary.MessageReceived += m => received.TrySetResult(m);
++        primary.StartListening();
++
++        Assert.IsTrue(await Task.Run(() => SingleInstance.Send(InstanceMessages.Show, _pipe, 5000)));
++        Assert.AreEqual(InstanceMessages.Show, await received.Task.WaitAsync(TimeSpan.FromSeconds(10)));
++    }
++
++    [TestMethod]
++    public void SendReportsWhenNothingIsRunning() =>
++        Assert.IsFalse(SingleInstance.Send(InstanceMessages.Show, _pipe, 100));
++
++    [TestMethod]
++    public void OpeningTheAppAgainShowsTheRunningWindow() =>
++        Assert.AreEqual(InstanceMessages.Show, InstanceMessages.ForSecondLaunch(action: null, minimized: false));
++
++    [TestMethod]
++    public void MinimizedSecondLaunchDoesNotPopTheWindow() =>
++        Assert.IsNull(InstanceMessages.ForSecondLaunch(action: null, minimized: true));
++
++    [TestMethod]
++    [DataRow(false)]
++    [DataRow(true)]
++    public void ActionIsForwardedAsIs(bool minimized) =>
++        Assert.AreEqual("price-check", InstanceMessages.ForSecondLaunch("price-check", minimized));
++
++    [TestMethod]
++    [DataRow("price-check", HotkeyAction.PriceCheck)]
++    [DataRow("map-check", HotkeyAction.MapCheck)]
++    [DataRow("close", HotkeyAction.CloseOverlay)]
++    [DataRow("wiki", HotkeyAction.WikiLookup)]
++    public void ForwardedActionsMapToShortcuts(string message, HotkeyAction expected)
++    {
++        Assert.IsTrue(InstanceMessages.TryGetAction(message, out var action));
++        Assert.AreEqual(expected, action);
++    }
++
++    [TestMethod]
++    [DataRow("show")]
++    [DataRow("unknown")]
++    public void ShowAndUnknownMessagesAreNotShortcuts(string message) =>
++        Assert.IsFalse(InstanceMessages.TryGetAction(message, out _));
++
++    [TestMethod]
++    public void SecondLaunchExitsBeforeStartingTheUi()
++    {
++        var source = ProgramSource.Value;
++        var check = source.IndexOf("if (!instance.IsPrimary)", StringComparison.Ordinal);
++        var forward = source.IndexOf("InstanceMessages.ForSecondLaunch(action, minimized)", StringComparison.Ordinal);
++        var ui = source.IndexOf("StartWithClassicDesktopLifetime", StringComparison.Ordinal);
++
++        Assert.IsTrue(check >= 0 && forward > check && ui > forward, "a second launch forwards its request and returns before the UI starts");
++    }
++
++    [TestMethod]
++    public void RunningInstanceBringsItsWindowToTheFront()
++    {
++        var source = AppSource.Value;
++        StringAssert.Contains(source, "InstanceMessages.TryGetAction(message, out var action)");
++        StringAssert.Contains(source, "ShowMainWindow(window);");
++
++        var show = source[source.IndexOf("internal static void ShowMainWindow", StringComparison.Ordinal)..];
++        var raise = show.IndexOf("window.Topmost = true;", StringComparison.Ordinal);
++        var lower = show.IndexOf("window.Topmost = false;", StringComparison.Ordinal);
++        var activate = show.IndexOf("window.Activate();", StringComparison.Ordinal);
++        Assert.IsTrue(raise >= 0 && lower > raise && activate > lower, "the window is lifted above other apps, then activated");
++    }
++
++    private static string Read(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "App", name));
++}
+-- 
+2.43.0
+
