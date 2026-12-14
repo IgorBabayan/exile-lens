@@ -213,9 +213,76 @@ public sealed class UpdateSignatureTests
 
         Assert.AreEqual(UpdateVerification.NoPublicKey, update!.Verification);
         Assert.IsFalse(update.CanInstall);
-        Assert.AreEqual(1, github.Paths.Count, "only the release itself is fetched");
-        StringAssert.EndsWith(github.Paths[0], "/releases/latest");
+        Assert.AreEqual(2, github.Paths.Count, "only the latest tag and the release itself are fetched");
+        Assert.AreEqual("HEAD /IgorBabayan/exile-lens/releases/latest", github.Requests[0]);
+        Assert.AreEqual("GET /repos/IgorBabayan/exile-lens/releases/tags/v9.0.0", github.Requests[1]);
     }
+
+    [TestMethod]
+    public async Task SameVersionUsesOnlyTheRedirectAndNoApiRequest()
+    {
+        // GitHub's API allows 60 anonymous requests an hour; the usual "nothing new" answer must not spend any
+        var probe = Service(new FakeGitHub([], null, withSignature: false), publicKey: null);
+        var github = new FakeGitHub([], null, withSignature: false) { LatestTag = $"v{probe.CurrentVersion}" };
+
+        Assert.IsNull(await Service(github, publicKey: null).CheckAsync(CancellationToken.None));
+        CollectionAssert.AreEqual(new[] { "HEAD /IgorBabayan/exile-lens/releases/latest" }, github.Requests);
+    }
+
+    [TestMethod]
+    public async Task ProbeAsksForTheHtmlPage()
+    {
+        // For Accept: application/json github.com answers /releases/latest with JSON instead of the redirect
+        var github = new FakeGitHub([], null, withSignature: false) { LatestTag = "v0.0.0" };
+        using var client = new HttpClient(github);
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+
+        await new GitHubUpdateService(client, null!, NullLogger<GitHubUpdateService>.Instance).CheckAsync(CancellationToken.None);
+
+        Assert.AreEqual("text/html", github.LastAccept);
+    }
+
+    [TestMethod]
+    public async Task ClientThatFollowsRedirectsReadsTheTagFromTheFinalUrl()
+    {
+        var github = new FakeGitHub(Sums(PackageSha), null, withSignature: false) { FollowRedirects = true };
+
+        var update = await Service(github, publicKey: null).CheckAsync(CancellationToken.None);
+
+        Assert.AreEqual("v9.0.0", update?.Tag);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.Forbidden)]
+    [DataRow(HttpStatusCode.TooManyRequests)]
+    public async Task RateLimitedApiThrowsAReadableMessage(HttpStatusCode status)
+    {
+        var github = new FakeGitHub(Sums(PackageSha), null, withSignature: false) { ApiStatus = status };
+
+        var ex = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => Service(github, publicKey: null).CheckAsync(CancellationToken.None));
+
+        Assert.AreEqual(GitHubUpdateService.RateLimitedMessage, ex.Message);
+        Assert.AreEqual(status, ex.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task NothingPublishedMakesNoApiRequest()
+    {
+        // Without releases /releases/latest redirects to the plain /releases page
+        var github = new FakeGitHub([], null, withSignature: false) { LatestTag = null };
+
+        Assert.IsNull(await Service(github, publicKey: null).CheckAsync(CancellationToken.None));
+        Assert.AreEqual(1, github.Requests.Count);
+    }
+
+    [TestMethod]
+    [DataRow("https://github.com/IgorBabayan/exile-lens/releases/tag/v1.0.87", "v1.0.87")]
+    [DataRow("https://github.com/IgorBabayan/exile-lens/releases/tag/v1.0.87/", "v1.0.87")]
+    [DataRow("/IgorBabayan/exile-lens/releases/tag/1.2.3", "1.2.3")]
+    [DataRow("https://github.com/IgorBabayan/exile-lens/releases", null)]
+    [DataRow("https://github.com/IgorBabayan/exile-lens/releases/tag/", null)]
+    public void ReleaseTagIsReadFromTheRedirect(string location, string? expected) =>
+        Assert.AreEqual(expected, GitHubUpdateService.ParseReleaseTag(new Uri(location, UriKind.RelativeOrAbsolute)));
 
     [TestMethod]
     public async Task OversizedSignatureIsIgnored()
@@ -299,20 +366,56 @@ public sealed class UpdateSignatureTests
 
     private sealed class FakeGitHub(byte[] sums, byte[]? signature, bool withSignature) : HttpMessageHandler
     {
+        private const string Latest = "/IgorBabayan/exile-lens/releases/latest";
+
         public List<string> Paths { get; } = [];
 
+        public List<string> Requests { get; } = [];
+
         public byte[]? PackageOverride { get; set; }
+
+        /// <summary>Where /releases/latest redirects to; null: nothing published (redirect to /releases).</summary>
+        public string? LatestTag { get; init; } = "v9.0.0";
+
+        /// <summary>Behave like a client that follows the redirect itself.</summary>
+        public bool FollowRedirects { get; init; }
+
+        public HttpStatusCode ApiStatus { get; init; } = HttpStatusCode.OK;
+
+        public string? LastAccept { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
             Paths.Add(path);
+            Requests.Add($"{request.Method} {path}");
+
+            if (path == Latest && request.Method == HttpMethod.Head)
+            {
+                LastAccept = request.Headers.Accept.ToString();
+                var target = new Uri(LatestTag is null
+                    ? "https://github.com/IgorBabayan/exile-lens/releases"
+                    : $"https://github.com/IgorBabayan/exile-lens/releases/tag/{LatestTag}");
+                if (FollowRedirects)
+                {
+                    request.RequestUri = target;
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request });
+                }
+
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = target } });
+            }
+
+            if (path.StartsWith("/repos/IgorBabayan/exile-lens/releases/tags/", StringComparison.Ordinal) && ApiStatus != HttpStatusCode.OK)
+            {
+                return Task.FromResult(new HttpResponseMessage(ApiStatus));
+            }
+
             byte[]? body = path switch
             {
                 "/sums" => sums,
                 "/sig" => signature,
                 "/pkg" => PackageOverride ?? Package,
-                _ when path.EndsWith("/releases/latest", StringComparison.Ordinal) => Encoding.UTF8.GetBytes(Release(withSignature)),
+                "/repos/IgorBabayan/exile-lens/releases/tags/v9.0.0" => Encoding.UTF8.GetBytes(Release(withSignature)),
                 _ => null,
             };
             return Task.FromResult(body is null

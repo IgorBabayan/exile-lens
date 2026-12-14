@@ -571,6 +571,11 @@ public sealed partial class SettingsViewModel : PageViewModel
                 }
             }
         }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+        {
+            // Rate limited: GitHub answered, so "could not reach" would be wrong
+            UpdateStatus = ex.Message;
+        }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             UpdateStatus = "Could not reach GitHub to check for updates.";

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -20,6 +21,10 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
 {
     public const string Repository = "IgorBabayan/exile-lens";
 
+    public const string RateLimitedMessage = "GitHub's request limit was reached, please try again later.";
+
+    private const string ReleaseTagPathMarker = "/releases/tag/";
+
     /// <summary>AssemblyMetadata key that carries the release public key (set by CI from the UPDATE_PUBLIC_KEY variable).</summary>
     public const string PublicKeyMetadata = "UpdatePublicKey";
 
@@ -33,9 +38,20 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
 
     public async Task<UpdateInfo?> CheckAsync(CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
+        // github.com/<repo>/releases/latest redirects to .../releases/tag/<tag>. Unlike api.github.com it has no
+        // 60 requests/hour limit, so the usual "nothing new" answer costs one HEAD request and no API quota
+        var latestTag = await FindLatestTagAsync(cancellationToken).ConfigureAwait(false);
+        if (latestTag is null || !SemanticVersion.TryParse(latestTag, out var latest) || latest <= CurrentVersion)
+        {
+            return null;
+        }
+
+        // Only a real update needs the asset list (names, sizes, download URLs) from the API
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"https://api.github.com/repos/{Repository}/releases/tags/{Uri.EscapeDataString(latestTag)}");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        ThrowIfRateLimited(response);
         if (!response.IsSuccessStatusCode)
         {
             logger.LogInformation("Update check returned {Status}", (int)response.StatusCode);
@@ -76,6 +92,57 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
         }
 
         return new UpdateInfo(version, tag, name, notes, htmlUrl, asset, sha, verification);
+    }
+
+    /// <summary>The tag /releases/latest redirects to, or null when nothing is published.</summary>
+    private async Task<string?> FindLatestTagAsync(CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, $"https://github.com/{Repository}/releases/latest");
+        // The shared client asks for JSON by default, and for JSON github.com answers here without redirecting
+        request.Headers.Accept.ParseAdd("text/html");
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        ThrowIfRateLimited(response);
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            return ParseReleaseTag(response.Headers.Location);
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        // A client that follows redirects ends on the tag page itself (or on /releases when nothing is published)
+        return ParseReleaseTag(response.RequestMessage?.RequestUri);
+    }
+
+    /// <summary>"https://github.com/o/r/releases/tag/v1.0.87" → "v1.0.87"; anything else (e.g. ".../releases") → null.</summary>
+    internal static string? ParseReleaseTag(Uri? location)
+    {
+        if (location is null)
+        {
+            return null;
+        }
+
+        var path = location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString;
+        var index = path.LastIndexOf(ReleaseTagPathMarker, StringComparison.OrdinalIgnoreCase);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var tag = Uri.UnescapeDataString(path[(index + ReleaseTagPathMarker.Length)..].TrimEnd('/'));
+        return tag.Length == 0 || tag.Contains('/') ? null : tag;
+    }
+
+    private static void ThrowIfRateLimited(HttpResponseMessage response)
+    {
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            throw new HttpRequestException(RateLimitedMessage, null, response.StatusCode);
+        }
     }
 
     /// <summary>Downloads a small release file as exact bytes (what was signed); null when missing or over <paramref name="maxBytes"/>.</summary>
