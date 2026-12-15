@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ExileLens.Platform.Linux;
 
 namespace ExileLens.Tests;
 
@@ -40,6 +41,14 @@ public sealed partial class LinuxPackageScriptTests
         StringAssert.Contains(script, "<id>$APP_ID</id>");
         StringAssert.Contains(script, "<launchable type=\"desktop-id\">$APP_ID.desktop</launchable>");
         StringAssert.Contains(script, "<release version=\"$VERSION\"");
+    }
+
+    [TestMethod]
+    public void PackagedEntryMatchesTheOneTheAppCreates()
+    {
+        // Same desktop id and window class: menus and docks treat both as one application.
+        Assert.AreEqual(LinuxDesktopEntryService.AppId, AppId().Match(Script.Value).Groups["id"].Value);
+        StringAssert.Contains(Script.Value, $"\nStartupWMClass={LinuxDesktopEntryService.ExecutableName}\n");
     }
 
     [TestMethod]

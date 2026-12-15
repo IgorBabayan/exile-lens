@@ -1,3 +1,4 @@
+using Avalonia.Platform;
 using ExileLens.App.ViewModels;
 using ExileLens.Application;
 using ExileLens.Application.Capture;
@@ -43,7 +44,7 @@ internal static class ServiceConfiguration
         }
         else if (OperatingSystem.IsLinux())
         {
-            services.AddLinuxPlatform();
+            services.AddLinuxPlatform(() => AssetLoader.Open(new Uri("avares://ExileLens/Assets/icon.png")));
         }
 
         services.AddSingleton<AvaloniaClipboardService>();

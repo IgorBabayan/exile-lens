@@ -51,6 +51,19 @@
           <ToggleSwitch IsChecked="{Binding MinimizeToTray}" OnContent="Minimize to the system tray" OffContent="Minimize to the system tray" />
           <ToggleSwitch IsChecked="{Binding CloseToTray}" OnContent="Closing the window keeps shortcuts running in the tray" OffContent="Closing the window keeps shortcuts running in the tray" />
           <ToggleSwitch IsChecked="{Binding UseAdvancedCopy}" OnContent="Use advanced item copy (exact affix counts)" OffContent="Use advanced item copy (exact affix counts)" />
+          <!-- Linux only: freedesktop .desktop file for the application menu. -->
+          <StackPanel Spacing="4" IsVisible="{Binding IsDesktopEntrySupported}">
+            <StackPanel Classes="row">
+              <TextBlock Classes="label" Text="Application menu entry" />
+              <Button Content="{Binding DesktopEntryAction}" Command="{Binding CreateDesktopEntryCommand}" VerticalAlignment="Center" />
+              <Button Content="Remove" Command="{Binding RemoveDesktopEntryCommand}" VerticalAlignment="Center"
+                      IsVisible="{Binding IsDesktopEntryInstalled}" />
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap"
+                       Text="Adds Exile Lens to the application menu, so it can be started and pinned like an installed app." />
+            <TextBlock Text="{Binding DesktopEntryStatus}" Classes="caption" TextWrapping="Wrap"
+                       IsVisible="{Binding DesktopEntryStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
         </StackPanel>
       </Border>
 
