@@ -38,6 +38,7 @@ Exec=ExileLens
 Icon=exile-lens
 Categories=Game;
 Terminal=false
+StartupWMClass=ExileLens
 EOF
 # appimagetool reads the root copy; AppStream validation needs it under usr/share/applications.
 ln -s "usr/share/applications/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"

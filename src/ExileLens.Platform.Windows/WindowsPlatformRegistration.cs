@@ -14,6 +14,7 @@ public static class WindowsPlatformRegistration
         services.AddSingleton<IGlobalHotkeyService, WindowsHotkeyService>();
         services.AddSingleton<IKeyboardInputService, WindowsKeyboardInputService>();
         services.AddSingleton<IAutoStartService, WindowsAutoStartService>();
+        services.AddSingleton<IDesktopEntryService, UnsupportedDesktopEntryService>();
         return services;
     }
 }

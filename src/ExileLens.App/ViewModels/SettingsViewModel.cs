@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 {
     private readonly ISettingsService _settings;
     private readonly IAutoStartService _autoStart;
+    private readonly IDesktopEntryService _desktopEntry;
     private readonly IUpdateService _updates;
     private readonly ITradeDataProvider _tradeData;
     private readonly ItemIconLoader _icons;
@@ -60,6 +61,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         IGameRegistry games,
         ILeagueService leagues,
         IAutoStartService autoStart,
+        IDesktopEntryService desktopEntry,
         IUpdateService updates,
         ITradeDataProvider tradeData,
         ItemIconLoader icons,
@@ -69,6 +71,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _whispers = whispers;
         whispers.StatusChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(WhisperStatus)));
         _autoStart = autoStart;
+        _desktopEntry = desktopEntry;
         _updates = updates;
         _tradeData = tradeData;
         _icons = icons;
@@ -180,6 +183,44 @@ public sealed partial class SettingsViewModel : PageViewModel
             OnPropertyChanged(nameof(LanguageNeedsRestart));
         }
     }
+
+    // ---------- Desktop file (Linux) ----------
+    public bool IsDesktopEntrySupported => _desktopEntry.IsSupported;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DesktopEntryAction))]
+    private bool _isDesktopEntryInstalled;
+
+    [ObservableProperty]
+    private string? _desktopEntryStatus;
+
+    public string DesktopEntryAction => IsDesktopEntryInstalled ? "Update desktop file" : "Create desktop file";
+
+    [RelayCommand]
+    private Task CreateDesktopEntryAsync() => ChangeDesktopEntryAsync(() => $"Created {_desktopEntry.Install()}");
+
+    [RelayCommand]
+    private Task RemoveDesktopEntryAsync() => ChangeDesktopEntryAsync(() =>
+    {
+        _desktopEntry.Remove();
+        return "Desktop file removed.";
+    });
+
+    private async Task ChangeDesktopEntryAsync(Func<string> change)
+    {
+        try
+        {
+            DesktopEntryStatus = await Task.Run(change);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            DesktopEntryStatus = $"Could not change the desktop file: {ex.Message}";
+        }
+
+        await LoadDesktopEntryAsync();
+    }
+
+    private async Task LoadDesktopEntryAsync() => IsDesktopEntryInstalled = await Task.Run(_desktopEntry.IsInstalled);
 
     // ---------- Appearance ----------
     public ThemeOption Theme
@@ -637,6 +678,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             _currencyIconsRequested = true;
             _ = LoadCurrencyIconsAsync();
+        }
+
+        if (IsDesktopEntrySupported)
+        {
+            _ = LoadDesktopEntryAsync();
         }
 
         // Cheap when cached: the shared list is reused and the pickers are rebuilt only if it changed.

@@ -14,6 +14,7 @@ public static class MacPlatformRegistration
         services.AddSingleton<IGlobalHotkeyService, MacHotkeyService>();
         services.AddSingleton<IKeyboardInputService, MacKeyboardInputService>();
         services.AddSingleton<IAutoStartService, MacAutoStartService>();
+        services.AddSingleton<IDesktopEntryService, UnsupportedDesktopEntryService>();
         return services;
     }
 }

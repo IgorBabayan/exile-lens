@@ -15,6 +15,7 @@ using ExileLens.Application.History;
 using ExileLens.Application.Localization;
 using ExileLens.Application.Maps;
 using ExileLens.Application.Market;
+using ExileLens.Application.Platform;
 using ExileLens.Application.Pricing;
 using ExileLens.Application.Settings;
 using ExileLens.Application.Whispers;
@@ -112,6 +113,14 @@ public sealed partial class App : Avalonia.Application
                 await Dispatcher.UIThread.InvokeAsync(() => services.GetRequiredService<SettingsViewModel>().CheckUpdatesCommand.Execute(null));
             }
 
+#if !DEBUG
+            // A new AppImage or a moved folder: the existing menu entry follows. Debug runs must not take it over.
+            if (services.GetRequiredService<IDesktopEntryService>() is { IsSupported: true } desktopEntry)
+            {
+                _ = Task.Run(() => RefreshDesktopEntry(desktopEntry, logger));
+            }
+
+#endif
             // Warm caches without blocking the UI: stat definitions and league lists.
             var pricing = services.GetRequiredService<PriceCheckService>();
             var leagues = services.GetRequiredService<ILeagueService>();
@@ -132,6 +141,20 @@ public sealed partial class App : Avalonia.Application
             logger.LogError(ex, "Background start-up failed");
         }
     }
+
+#if !DEBUG
+    private static void RefreshDesktopEntry(IDesktopEntryService desktopEntry, ILogger logger)
+    {
+        try
+        {
+            desktopEntry.Refresh();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "The desktop file could not be refreshed");
+        }
+    }
+#endif
 
     private void OnInstanceMessage(string message, Window window)
     {

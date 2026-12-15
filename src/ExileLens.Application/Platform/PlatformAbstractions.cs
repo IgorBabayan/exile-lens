@@ -218,6 +218,41 @@ public interface IAutoStartService
     void SetEnabled(bool enabled, bool startMinimized);
 }
 
+/// <summary>
+/// The app's entry in the desktop's application menu: a freedesktop.org <c>.desktop</c> file plus its icon (Linux only;
+/// Windows and macOS installers create their own shortcuts). All members do small synchronous file work: call them off
+/// the UI thread.
+/// </summary>
+public interface IDesktopEntryService
+{
+    bool IsSupported { get; }
+    bool IsInstalled();
+
+    /// <summary>Writes the entry for the running copy, replacing an existing one. Returns the path of the desktop file.</summary>
+    string Install();
+
+    /// <summary>Points an existing entry at the running copy after it moved (e.g. a new AppImage). Never creates one.</summary>
+    bool Refresh();
+
+    void Remove();
+}
+
+/// <summary>Platforms without desktop files.</summary>
+public sealed class UnsupportedDesktopEntryService : IDesktopEntryService
+{
+    public bool IsSupported => false;
+
+    public bool IsInstalled() => false;
+
+    public string Install() => throw new NotSupportedException("Desktop files are only used on Linux.");
+
+    public bool Refresh() => false;
+
+    public void Remove()
+    {
+    }
+}
+
 /// <summary>Identifies a game window from its title/process name. Shared by all platform implementations.</summary>
 public static class GameWindowMatcher
 {

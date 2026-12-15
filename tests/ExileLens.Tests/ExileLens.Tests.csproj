@@ -50,6 +50,8 @@
     <!-- Avalonia-free single-instance lock, pipe and launch protocol ("open the running app instead of a second copy"). -->
     <Compile Include="..\..\src\ExileLens.App\Services\SingleInstance.cs" Link="App\SingleInstance.cs" />
     <Compile Include="..\..\src\ExileLens.App\Services\InstanceMessages.cs" Link="App\InstanceMessages.cs" />
+    <!-- Linux desktop file writer: plain file work without native calls, so it is tested on every OS. -->
+    <Compile Include="..\..\src\ExileLens.Platform.Linux\LinuxDesktopEntryService.cs" Link="Platform\LinuxDesktopEntryService.cs" />
     <!-- BenchmarkDotNet-free budget checks of the benchmark runner. -->
     <Compile Include="..\..\benchmarks\ExileLens.Benchmarks\Budgets.cs" Link="Benchmarks\Budgets.cs" />
   </ItemGroup>
