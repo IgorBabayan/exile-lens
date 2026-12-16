@@ -5,7 +5,7 @@ using ExileLens.Application.Platform;
 
 namespace ExileLens.App.Services;
 
-/// <summary>Cross-platform clipboard (Avalonia 12 ClipboardExtensions) through Avalonia (Win32, X11/XWayland, macOS pasteboard). Always used on the UI thread.</summary>
+/// <summary>Cross-platform clipboard (Avalonia 12 ClipboardExtensions) through Avalonia (Win32, X11/XWayland). Always used on the UI thread.</summary>
 internal sealed class AvaloniaClipboardService : IClipboardService
 {
     private TopLevel? _topLevel;

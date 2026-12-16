@@ -167,19 +167,12 @@ public static class PlatformAssetMatcher
             Architecture.Arm64 => "arm64",
             _ => "x64",
         };
-        if (OperatingSystem.IsWindows())
-        {
-            return $"win-{arch}";
-        }
-
-        return OperatingSystem.IsMacOS() ? $"osx-{arch}" : $"linux-{arch}";
+        return OperatingSystem.IsWindows() ? $"win-{arch}" : $"linux-{arch}";
     }
 
     /// <summary>Preferred installable formats per OS, best first.</summary>
     public static IReadOnlyList<string> PreferredSuffixes() =>
-        OperatingSystem.IsWindows() ? ["-setup.exe", ".zip"]
-        : OperatingSystem.IsMacOS() ? [".dmg", ".zip"]
-        : [".AppImage", ".tar.gz"];
+        OperatingSystem.IsWindows() ? ["-setup.exe", ".zip"] : [".AppImage", ".tar.gz"];
 
     public static UpdateAsset? Select(IEnumerable<UpdateAsset> assets, string rid, IReadOnlyList<string> suffixes)
     {

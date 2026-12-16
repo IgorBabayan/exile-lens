@@ -69,12 +69,12 @@ public sealed class ClientLogLocator(IGameInstallProbe probe)
 
     /// <summary>
     /// The usual locations, most likely first: the standalone client and Steam on Windows, the Steam library on Linux
-    /// (Proton keeps the game folder native) and macOS.
+    /// (Proton keeps the game folder native).
     /// </summary>
     public static IReadOnlyList<string> DefaultCandidates(GameId game, string? programFilesX86, string? home)
     {
         var folder = FolderName(game);
-        var list = new List<string>(6);
+        var list = new List<string>(4);
         if (!string.IsNullOrEmpty(programFilesX86))
         {
             list.Add(InFolder(System.IO.Path.Combine(programFilesX86, "Grinding Gear Games", folder)));
@@ -85,7 +85,6 @@ public sealed class ClientLogLocator(IGameInstallProbe probe)
         {
             list.Add(InFolder(System.IO.Path.Combine(home, ".local", "share", "Steam", "steamapps", "common", folder)));
             list.Add(InFolder(System.IO.Path.Combine(home, ".steam", "steam", "steamapps", "common", folder)));
-            list.Add(InFolder(System.IO.Path.Combine(home, "Library", "Application Support", "Steam", "steamapps", "common", folder)));
         }
 
         return list;

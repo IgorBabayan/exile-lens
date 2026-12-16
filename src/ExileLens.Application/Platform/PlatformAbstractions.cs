@@ -44,7 +44,7 @@ public readonly record struct KeyChord(HotkeyModifiers Modifiers, string Key)
 
         if (Modifiers.HasFlag(HotkeyModifiers.Meta))
         {
-            parts.Add(OperatingSystem.IsMacOS() ? "Cmd" : "Meta");
+            parts.Add("Meta");
         }
 
         parts.Add(Key);
@@ -66,9 +66,9 @@ public readonly record struct KeyChord(HotkeyModifiers Modifiers, string Key)
             switch (raw.ToUpperInvariant())
             {
                 case "CTRL" or "CONTROL": mods |= HotkeyModifiers.Control; break;
-                case "ALT" or "OPTION": mods |= HotkeyModifiers.Alt; break;
+                case "ALT": mods |= HotkeyModifiers.Alt; break;
                 case "SHIFT": mods |= HotkeyModifiers.Shift; break;
-                case "META" or "CMD" or "WIN" or "SUPER": mods |= HotkeyModifiers.Meta; break;
+                case "META" or "WIN" or "SUPER": mods |= HotkeyModifiers.Meta; break;
                 default:
                     if (key is not null)
                     {
@@ -167,10 +167,10 @@ public enum ChatKeystroke
     /// <summary>Enter: opens the chat input, or sends its text when it is already open.</summary>
     Enter,
 
-    /// <summary>Ctrl+A (Cmd+A on macOS): selects any text left in the chat input.</summary>
+    /// <summary>Ctrl+A: selects any text left in the chat input.</summary>
     SelectAll,
 
-    /// <summary>Ctrl+V (Cmd+V on macOS): pastes the clipboard.</summary>
+    /// <summary>Ctrl+V: pastes the clipboard.</summary>
     Paste,
 }
 
@@ -220,7 +220,7 @@ public interface IAutoStartService
 
 /// <summary>
 /// The app's entry in the desktop's application menu: a freedesktop.org <c>.desktop</c> file plus its icon (Linux only;
-/// Windows and macOS installers create their own shortcuts). All members do small synchronous file work: call them off
+/// the Windows installer creates its own shortcuts). All members do small synchronous file work: call them off
 /// the UI thread.
 /// </summary>
 public interface IDesktopEntryService

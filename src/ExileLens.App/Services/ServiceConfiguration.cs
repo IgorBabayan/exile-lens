@@ -8,7 +8,6 @@ using ExileLens.Game.Poe1;
 using ExileLens.Game.Poe2;
 using ExileLens.Infrastructure;
 using ExileLens.Platform.Linux;
-using ExileLens.Platform.MacOS;
 using ExileLens.Platform.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -37,10 +36,6 @@ internal static class ServiceConfiguration
         if (OperatingSystem.IsWindows())
         {
             services.AddWindowsPlatform();
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            services.AddMacPlatform();
         }
         else if (OperatingSystem.IsLinux())
         {
