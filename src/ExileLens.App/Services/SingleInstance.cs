@@ -6,9 +6,9 @@ namespace ExileLens.App.Services;
 
 /// <summary>
 /// Ensures one process per user owns the global shortcuts. Ownership is an exclusive lock on a per-user lock file
-/// (LockFileEx on Windows, flock on Linux/macOS), so it is independent of login/terminal sessions and is released by
+/// (LockFileEx on Windows, flock on Linux), so it is independent of login/terminal sessions and is released by
 /// the OS even if the process crashes. The primary instance listens on a per-user named pipe (a Unix domain socket on
-/// Linux/macOS) for "show" and "--action" requests from later launches.
+/// Linux) for "show" and "--action" requests from later launches.
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {

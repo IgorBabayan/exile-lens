@@ -10,7 +10,6 @@
     <Project Path="src/ExileLens.Game.Poe2/ExileLens.Game.Poe2.csproj" />
     <Project Path="src/ExileLens.Infrastructure/ExileLens.Infrastructure.csproj" />
     <Project Path="src/ExileLens.Platform.Linux/ExileLens.Platform.Linux.csproj" />
-    <Project Path="src/ExileLens.Platform.MacOS/ExileLens.Platform.MacOS.csproj" />
     <Project Path="src/ExileLens.Platform.Windows/ExileLens.Platform.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">

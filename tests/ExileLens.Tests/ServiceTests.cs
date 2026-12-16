@@ -199,6 +199,8 @@ public sealed class SettingsTests
     [DataRow("Ctrl+", false)]
     [DataRow("Ctrl+D+E", false)]
     [DataRow("Ctrl+F99", false)]
+    [DataRow("Cmd+D", false)]
+    [DataRow("Option+D", false)]
     public void KeyChordParsing(string text, bool valid) =>
         Assert.AreEqual(valid, Application.Platform.KeyChord.TryParse(text, out _));
 
@@ -776,7 +778,7 @@ public sealed class UpdateTests
             new("ExileLens-1.2.0-linux-x64.AppImage", "u3", 1),
         ];
         Assert.AreEqual("u2", PlatformAssetMatcher.Select(assets, "win-x64", ["-setup.exe", ".zip"])!.DownloadUrl);
-        Assert.IsNull(PlatformAssetMatcher.Select(assets, "osx-arm64", [".dmg"]));
+        Assert.IsNull(PlatformAssetMatcher.Select(assets, "linux-arm64", [".AppImage", ".tar.gz"]));
 
         const string sums = "abc123  ExileLens-1.2.0-win-x64-setup.exe\nDEF456 *ExileLens-1.2.0-linux-x64.AppImage\n";
         Assert.AreEqual("abc123", PlatformAssetMatcher.FindChecksum(sums, "ExileLens-1.2.0-win-x64-setup.exe"));

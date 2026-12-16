@@ -205,6 +205,7 @@ public sealed class TradeWhisperTests
         Assert.IsTrue(poe2.Contains(Path.Combine(@"C:\Program Files (x86)", "Grinding Gear Games", "Path of Exile 2", "logs", "Client.txt")));
         Assert.IsTrue(poe2.Contains(Path.Combine(@"C:\Program Files (x86)", "Steam", "steamapps", "common", "Path of Exile 2", "logs", "Client.txt")));
         Assert.IsTrue(poe2.Contains(Path.Combine("/home/igor", ".local", "share", "Steam", "steamapps", "common", "Path of Exile 2", "logs", "Client.txt")));
+        Assert.AreEqual(4, poe2.Count, "every extra candidate is another file probe");
         Assert.IsTrue(ClientLogLocator.DefaultCandidates(GameId.Poe1, null, "/home/igor").All(p => p.Contains("Path of Exile" + Path.DirectorySeparatorChar, StringComparison.Ordinal)));
     }
 

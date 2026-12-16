@@ -41,6 +41,5 @@
     <ProjectReference Include="..\ExileLens.Game.Poe2\ExileLens.Game.Poe2.csproj" />
     <ProjectReference Include="..\ExileLens.Platform.Windows\ExileLens.Platform.Windows.csproj" />
     <ProjectReference Include="..\ExileLens.Platform.Linux\ExileLens.Platform.Linux.csproj" />
-    <ProjectReference Include="..\ExileLens.Platform.MacOS\ExileLens.Platform.MacOS.csproj" />
   </ItemGroup>
 </Project>

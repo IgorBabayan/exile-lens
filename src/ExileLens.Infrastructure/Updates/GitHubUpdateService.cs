@@ -234,10 +234,6 @@ public sealed class GitHubUpdateService(HttpClient http, IAppPaths paths, ILogge
             };
             restarts = true;
         }
-        else if (OperatingSystem.IsMacOS())
-        {
-            psi = new ProcessStartInfo("open", [downloadedPath]);
-        }
         else if (OperatingSystem.IsLinux())
         {
             // AppImage/tarball: reveal the file; the user replaces the old AppImage.

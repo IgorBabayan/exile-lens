@@ -199,7 +199,7 @@ internal sealed class OverlayService(
     {
         if (cursor is { } c)
         {
-            return window.Screens.ScreenFromPoint(ToAvalonia(c, window));
+            return window.Screens.ScreenFromPoint(ToAvalonia(c));
         }
 
         if (game is { Bounds.Width: > 0 } g)
@@ -210,17 +210,8 @@ internal sealed class OverlayService(
         return window.Screens.Primary;
     }
 
-    private static Avalonia.PixelPoint ToAvalonia(AppPixelPoint p, Window window)
-    {
-        // macOS reports the cursor in points; everything else is already in physical pixels.
-        if (OperatingSystem.IsMacOS())
-        {
-            var scale = window.Screens.Primary?.Scaling ?? 1;
-            return new Avalonia.PixelPoint((int)(p.X * scale), (int)(p.Y * scale));
-        }
-
-        return new Avalonia.PixelPoint(p.X, p.Y);
-    }
+    /// <summary>Cursor positions are already in physical pixels on every supported platform.</summary>
+    private static Avalonia.PixelPoint ToAvalonia(AppPixelPoint p) => new(p.X, p.Y);
 
     /// <summary>
     /// Keeps a user-placed overlay where it is, only nudging it back inside the working area when it grows
@@ -277,7 +268,7 @@ internal sealed class OverlayService(
         }
         else if (_anchor is { } a)
         {
-            var c = ToAvalonia(a, window);
+            var c = ToAvalonia(a);
             var gap = (int)(18 * scaling);
             var x = c.X + gap;
             if (x + width > work.Right)

@@ -3,7 +3,7 @@
 <p align="center"><strong>Inspect smarter. Trade faster. Map safer.</strong></p>
 
 <p align="center">
-  An open-source Path of Exile and Path of Exile 2 trade overlay, item price checker, map modifier analyzer and disenchantment estimator for Windows, Linux and macOS.
+  An open-source Path of Exile and Path of Exile 2 trade overlay, item price checker, map modifier analyzer and disenchantment estimator for Windows and Linux.
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
   <a href="https://github.com/IgorBabayan/exile-lens/releases/latest"><img src="https://img.shields.io/github/v/release/IgorBabayan/exile-lens?color=c77e64" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
   <img src="https://img.shields.io/badge/UI-Avalonia-8B44AC" alt="Avalonia">
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-555555" alt="Platforms">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-555555" alt="Platforms">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
@@ -119,7 +119,6 @@ Download the appropriate package from the [latest GitHub release](https://github
 | --- | --- | --- |
 | Windows | x64 | Setup `.exe`, portable `.zip` |
 | Linux | x64 | `.AppImage`, `.tar.gz` |
-| macOS | Apple Silicon and Intel | `.dmg`, `.zip` |
 
 **Windows:** Run the installer or extract the portable archive and launch Exile Lens.
 
@@ -130,15 +129,13 @@ chmod +x ExileLens-*-linux-x64.AppImage
 ./ExileLens-*-linux-x64.AppImage
 ```
 
-**macOS:** Open the DMG or extract the ZIP and move the application to Applications. The ad-hoc signed application may require right-click → Open on first launch. Grant Accessibility permission for keyboard shortcuts.
-
 ### Option 2 — Download via GameDock
 
 [GameDock](https://github.com/IgorBabayan/game-dock) is a dedicated launcher for gaming utilities. Visit its repository for downloads and setup instructions. If Exile Lens is available in your GameDock catalog, select it to install and launch it from the launcher.
 
 ### Platform compatibility
 
-For best overlay compatibility, use windowed or borderless fullscreen mode. Linux Wayland support depends on XWayland and compositor capabilities; native Wayland has limitations. On macOS, overlays cannot appear over native fullscreen Spaces.
+For best overlay compatibility, use windowed or borderless fullscreen mode. Linux Wayland support depends on XWayland and compositor capabilities; native Wayland has limitations.
 
 See [platform support and limitations](docs/PLATFORM-SUPPORT.md) for details.
 
@@ -184,9 +181,9 @@ Yes. Exile Lens supports Path of Exile and Path of Exile 2, with game-specific p
 
 Yes. Exile Lens is distributed under the MIT License, and its source code is available in this repository.
 
-### Can I use Exile Lens on Linux or macOS?
+### Can I use Exile Lens on Linux?
 
-Yes. Packages are provided for Windows, Linux and macOS. Overlay behavior varies by operating system and display environment; see the [platform support documentation](docs/PLATFORM-SUPPORT.md).
+Yes. Packages are provided for Windows and Linux. Overlay behavior varies by operating system and display environment; see the [platform support documentation](docs/PLATFORM-SUPPORT.md).
 
 ### Can Exile Lens check dangerous map modifiers?
 
