@@ -7,7 +7,4 @@
     <InternalsVisibleTo Include="ExileLens.Tests" />
     <InternalsVisibleTo Include="ExileLens.Benchmarks" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.ILLink.Tasks" />
-  </ItemGroup>
 </Project>

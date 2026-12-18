@@ -99,7 +99,9 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, rid: win-x64 }
-          - { os: ubuntu-latest, rid: linux-x64 }
+          # Pinned: a Native AOT binary needs at least the glibc of the machine that links it, so a newer image
+          # (ubuntu-latest) would silently drop older distributions.
+          - { os: ubuntu-24.04, rid: linux-x64 }
     runs-on: ${{ matrix.os }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -114,12 +116,20 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Publish
+      - name: Native AOT prerequisites (Linux)
+        # The Windows image already has the MSVC linker.
+        if: startsWith(matrix.rid, 'linux')
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+
+      - name: Publish (Native AOT)
         shell: bash
         run: |
           dotnet publish src/ExileLens.App/ExileLens.App.csproj -c Release -r "$RID" --self-contained true \
             -p:Version="$VERSION" -p:InformationalVersion="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" \
-            -p:PublishSingleFile=false -p:DebugType=none -o "publish/$RID"
+            -p:DebugType=none -o "publish/$RID"
 
       - name: Package (Windows)
         if: startsWith(matrix.rid, 'win')
