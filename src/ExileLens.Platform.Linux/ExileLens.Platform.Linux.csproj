@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>ExileLens.Platform.Linux</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Native APIs (Xlib, Win32) return status codes that carry no actionable information for these calls. -->
     <NoWarn>$(NoWarn);CA1806</NoWarn>

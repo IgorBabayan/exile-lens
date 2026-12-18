@@ -7,9 +7,11 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Startup: ReadyToRun precompiles the app so cold start avoids most JIT work. -->
-    <PublishReadyToRun>true</PublishReadyToRun>
-    <TieredCompilation>true</TieredCompilation>
+    <!-- Native AOT: publish produces one native executable (no JIT, no bundled runtime) for fast start and a small idle footprint. -->
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <!-- Native debug symbols (.pdb/.dbg) are larger than the app itself: keep them out of the packages. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <!-- Keep the idle working set small: a tray utility does not need large gen0 budgets. -->

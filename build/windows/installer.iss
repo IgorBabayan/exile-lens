@@ -32,6 +32,14 @@ CloseApplications=yes
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; Versions before Native AOT shipped the .NET runtime as separate files; remove them on upgrade. Libraries that are
+; still used are installed again right after this step.
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\ExileLens.deps.json"
+Type: files; Name: "{app}\ExileLens.runtimeconfig.json"
+Type: files; Name: "{app}\createdump.exe"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
